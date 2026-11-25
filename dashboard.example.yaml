@@ -14,6 +14,7 @@ host: tiny
 #   agent:  a path (for this host, mounted into the container) or an https URL
 #   docker: a read-only socket proxy for that host
 #   sleeps: true for a machine that is often off on purpose (no "bad" alerts)
+#   checks: other Gatus checks on that machine, shown as off (not down) while it sleeps
 hosts:
   - name: tiny
     model: Lenovo M920q · i7-8700T
@@ -26,6 +27,7 @@ hosts:
     model: WSL2 on the desktop PC
     tailscale: rocky-1
     sleeps: true
+    checks: [Rocky Ollama]
 
 # ---------------------------------------------------------------------------
 # Sidebar. Apps are what the homelab serves people; tools are what you run it with.
@@ -90,6 +92,13 @@ tools:
     host: tiny
     url: https://tiny.${TAILNET}:8090
     container: gatus
+  - name: LLM
+    id: llm
+    host: tiny
+    url: http://tiny:8080          # Open WebUI
+    check: Open WebUI
+    container: open-webui
+    type: llm                # page shows chat backend, Ollama models, MCP
 
 # ---------------------------------------------------------------------------
 # Sources. Leave one out and its panel is hidden.
@@ -135,6 +144,15 @@ sources:
     key: ${GLUETUN_API_KEY}
     host: tiny               # machine it runs on (skipped while that machine sleeps)
     provider: VPN
+  llm:
+    # Local LLM stack (a tool with type: llm). Read-only GETs, 2 s timeouts.
+    # The first Ollama is preferred for chat; it being off is normal.
+    ollama:
+      - { name: rocky, label: Rocky GPU, url: http://rocky:11434 }
+      - { name: tiny, label: Tiny CPU fallback, url: http://127.0.0.1:11434 }
+    webui: http://100.82.155.4:8080    # probed at /health
+    link: http://tiny:8080             # for the browser
+    mcp: http://127.0.0.1:8000         # mcpo: 401 without a key still means up; no key here
   hangar:
     # Voice notes pipeline (a tool with type: hangar). Hangar rewrites
     # data/status/status.json every 15 s by atomic replace, so mount that

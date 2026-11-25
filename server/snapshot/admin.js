@@ -14,6 +14,7 @@ import { vaultToday } from '../sources/vault.js';
 import { solar } from '../sources/solar.js';
 import { getRestic } from '../sources/restic.js';
 import { hangar, hangarExtras } from '../sources/hangar.js';
+import { llm, llmExtras } from '../sources/llm.js';
 
 const ok = v => v && !v.error;
 const RANK = { bad: 3, warn: 2, unknown: 1, ok: 0 };
@@ -71,8 +72,8 @@ function problems(config, d) {
   const add = (level, title, detail, since, link) => out.push({ level, title, detail, since, link });
 
   for (const s of d.services) {
-    // Hangar's own rules below say more than its Gatus check failing
-    if (s.status === 'bad' && !(s.type === 'hangar' && d.hangar)) {
+    // Hangar's and the LLM stack's own rules below say more than a Gatus check failing
+    if (s.status === 'bad' && !(s.type === 'hangar' && d.hangar) && !(s.type === 'llm' && ok(d.llm))) {
       const c = s.check;
       const why = c?.httpStatus ? `HTTP ${c.httpStatus}` : c?.errors?.[0] || 'check failing';
       add('bad', `${s.name} is failing its check`, why, c?.failingSince || null, `/s/${s.id}`);
@@ -108,6 +109,8 @@ function problems(config, d) {
     if (d.hangar.error) add('warn', 'Hangar status not readable', d.hangar.error, null, '/s/hangar');
     else for (const i of d.hangar.issues) add(i.level, i.title, i.detail, d.hangar.updated, '/s/hangar');
   }
+  // LLM stack: Open WebUI, the CPU fallback Ollama, the MCP server. Rocky off is normal.
+  if (ok(d.llm)) for (const i of d.llm.issues) add(i.level, i.title, i.detail, null, '/s/llm');
   // Backups of other machines (this host's own run is already a host-agent check)
   if (ok(d.restic)) {
     for (const h of d.restic.hosts) {
@@ -132,7 +135,7 @@ function problems(config, d) {
 export async function adminSnapshot() {
   const config = loadConfig();
   const ts = await getTailscale(config);
-  const [gatus, hosts, syncthing, repos, ag, net, sessions, added, requests, hum, bb, claude, vault, sun, tunnel, voice] = await Promise.all([
+  const [gatus, hosts, syncthing, repos, ag, net, sessions, added, requests, hum, bb, claude, vault, sun, tunnel, voice, models] = await Promise.all([
     getGatus(config),
     Promise.all(config.hosts.map(h => hostTile(config, h, ts))),
     getSyncthing(config),
@@ -148,7 +151,8 @@ export async function adminSnapshot() {
     vaultToday(config),
     solar(config),
     vpn(config),
-    hangar(config)
+    hangar(config),
+    llm(config)
   ]);
   const vpnHost = hosts.find(h => h.name === config.sources.vpn?.host);
   const vpnSvc = allServices(config).find(s => s.type === 'qbittorrent');
@@ -195,11 +199,17 @@ export async function adminSnapshot() {
     checks: checks
       ? [
         ...services.filter(s => s.check).map(s => ({ ...s.check, status: s.status === 'off' ? 'off' : s.check.status, serviceId: s.id, host: s.host, display: s.name })),
-        ...checks.filter(c => !services.some(s => s.check?.key === c.key)).map(c => ({ ...c, serviceId: null, host: null, display: c.name }))
+        ...checks.filter(c => !services.some(s => s.check?.key === c.key)).map(c => {
+          // A check listed under a machine that sleeps on purpose (hosts[].checks) is just off while it sleeps
+          const owner = config.hosts.find(h => (h.checks || []).includes(c.name));
+          const asleep = owner?.sleeps && hosts.find(h => h.name === owner.name)?.online === false;
+          return { ...c, status: asleep ? 'off' : c.status, serviceId: null, host: owner?.name || null, display: c.name };
+        })
       ]
       : gatus,
     restic: getRestic(config),
     hangar: voice ? (ok(voice) ? voice : { error: voice.error }) : null,
+    llm: models,
     home: { humidors: hum, betbot: bb },
     claude,
     vault,
@@ -387,6 +397,7 @@ export async function serviceSnapshot(id) {
     if (svc.type === 'qbittorrent') extras = await torrentExtras(config);
     if (svc.type === 'restic') extras = resticExtras(getRestic(config));
     if (svc.type === 'hangar') extras = hangarExtras(await hangar(config));
+    if (svc.type === 'llm') extras = llmExtras(await llm(config));
     if (svc.type === 'jellyfin') {
       const j = await jellyfinSessions(config);
       if (ok(j)) extras = [{ title: 'Watching now', rows: j.items.map(i => ({ label: i.title, value: i.device })), empty: 'Nobody is watching' }];

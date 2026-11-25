@@ -404,6 +404,58 @@ function HangarCard({ h }) {
   );
 }
 
+// Local LLM stack: Open WebUI on tiny, Ollama on rocky's GPU (often off) or tiny's CPU
+const gb = b => (b == null ? '—' : `${(b / 1024 ** 3).toFixed(1)} GB`);
+function LlmCard({ l }) {
+  if (!l) return null;
+  if (l.error) return <Area title="LLM"><article className="card"><Unavailable what="the LLM stack" error={l.error} /></article></Area>;
+  const gpu = l.backends[0];
+  const onGpu = l.active && gpu && l.active.name === gpu.name;
+  return (
+    <Area title="LLM" summary={l.active ? `chat on ${l.active.label}` : 'no backend answering'}>
+      <article className="card llm">
+        <div className="hangar-head">
+          <div className="hangar-stat"><b>{l.active ? l.active.label : 'None'}</b><small>chat backend now</small></div>
+          <Chip level={!l.active ? 'bad' : onGpu ? 'ok' : 'warn'}>{!l.active ? 'no Ollama' : onGpu ? 'GPU' : 'CPU fallback'}</Chip>
+        </div>
+        <ul className="rows">
+          {l.webui && (
+            <li>
+              <Dot status={l.webui.up ? 'ok' : 'bad'} label={`Open WebUI ${l.webui.up ? 'up' : 'down'}`} />
+              <div>
+                <b>Open WebUI</b>
+                <small>{l.webui.up ? `up · ${l.webui.latency} ms` : `down · ${l.webui.error || `HTTP ${l.webui.status}`}`} · <a href={l.webui.link} target="_blank" rel="noreferrer">{l.webui.link.replace(/^https?:\/\//, '')} ↗</a></small>
+              </div>
+            </li>
+          )}
+          {l.backends.map((b, i) => (
+            <li key={b.name}>
+              <Dot status={b.online ? 'ok' : i === 0 ? 'off' : 'bad'} label={`${b.label} ${b.online ? 'online' : 'offline'}`} />
+              <div>
+                <b>{b.label}</b>
+                <small>
+                  {b.online
+                    ? <>Ollama {b.version} · {b.installed.length} models · {b.loaded.length
+                      ? `loaded: ${b.loaded.map(m => `${m.name} (${m.sizeVram ? `${gb(m.sizeVram)} VRAM` : `${gb(m.size)} RAM`})`).join(', ')}`
+                      : 'nothing loaded'}</>
+                    : i === 0 ? 'offline (off or asleep, normal)' : `offline · ${b.error}`}
+                </small>
+              </div>
+            </li>
+          ))}
+          {l.mcp && (
+            <li>
+              <Dot status={l.mcp.up ? 'ok' : 'warn'} label={`Filesystem MCP ${l.mcp.up ? 'up' : 'down'}`} />
+              <div><b>Filesystem MCP</b><small>{l.mcp.up ? 'up' : `down · ${l.mcp.error || `HTTP ${l.mcp.status}`}`}</small></div>
+            </li>
+          )}
+        </ul>
+        <p className="note card-foot"><Link to="/s/llm">Models</Link> · chat uses rocky's GPU when it answers, else tiny's CPU.</p>
+      </article>
+    </Area>
+  );
+}
+
 // Notes written in the vault today
 function VaultCard({ v }) {
   if (!v) return null;
@@ -499,6 +551,7 @@ export default function Overview({ poll }) {
       <Checks checks={data.checks} />
       <Home home={data.home} />
       <HangarCard h={data.hangar} />
+      <LlmCard l={data.llm} />
       {(data.claude || data.vault) && (
         <div className="grid2">
           <ClaudeCard c={data.claude} />

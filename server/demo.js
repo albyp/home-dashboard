@@ -2,6 +2,7 @@
 // Shapes match the real snapshots in snapshot/*.js. All figures are made up.
 import { analyse } from './sources/solar.js';
 import { hangarExtras } from './sources/hangar.js';
+import { llmExtras, llmIssues } from './sources/llm.js';
 
 const MIN = 60000;
 const HOUR = 60 * MIN;
@@ -30,6 +31,24 @@ function demoHangar() {
   };
 }
 const GB = 1024 ** 3;
+
+// Local LLM stack: rocky's GPU on, one model loaded
+function demoLlm() {
+  const l = {
+    backends: [
+      { name: 'rocky', label: 'Rocky GPU', url: '#', online: true, version: '0.40.18', error: null,
+        loaded: [{ name: 'gemma4-12b-16k:latest', size: 10.1 * GB, sizeVram: 10.1 * GB, expiresAt: new Date(Date.now() + 4 * MIN).toISOString() }],
+        installed: [['gemma4-12b-16k:latest', '11.9B', 8.0], ['gpt-oss-20b-16k:latest', '20.9B', 13.8], ['qwen3.5-9b-16k:latest', '9.0B', 6.1], ['qwen3:14b', '14.8B', 8.6]]
+          .map(([name, params, g]) => ({ name, params, size: g * GB })) },
+      { name: 'tiny', label: 'Tiny CPU fallback', url: '#', online: true, version: '0.40.17', error: null, loaded: [],
+        installed: [['nomic-embed-text:latest', '137M', 0.3], ['qwen3.5-4b-8k:latest', '4.7B', 3.4]].map(([name, params, g]) => ({ name, params, size: g * GB })) }
+    ],
+    active: { name: 'rocky', label: 'Rocky GPU' },
+    webui: { up: true, status: 200, latency: 6, error: null, link: '#' },
+    mcp: { up: true, status: 401, error: null }
+  };
+  return { ...l, issues: llmIssues(l) };
+}
 
 function ticks(down = [], slow = []) {
   return Array.from({ length: 48 }, (_, i) => (down.includes(i) ? 3 : slow.includes(i) ? 2 : 1));
@@ -66,6 +85,7 @@ const SERVICES = [
   ['qbittorrent', 'tool', 'qBittorrent', check('qBittorrent', { ms: 44, uptime: 0.996, down: [12] })],
   ['syncthing', 'tool', 'Syncthing', check('Syncthing', { ms: 9 })],
   ['hangar', 'tool', 'Hangar', check('Hangar', { ms: 3 })],
+  ['llm', 'tool', 'LLM', check('Open WebUI', { ms: 6 })],
   ['gatus', 'tool', 'Gatus', check('Gatus', { ms: 4 })]
 ].map(([id, kind, name, c]) => ({ id, kind, name, host: id === 'adguard-home' ? 'tiny' : 'tiny', url: '#', status: c.status, check: c }));
 
@@ -207,6 +227,7 @@ export function admin() {
     },
     solar: analyse(demoForecast(), DEMO_SOLAR),
     hangar: demoHangar(),
+    llm: demoLlm(),
     today: {
       streams: { streams: 2, transcoding: 1 },
       requests: { pending: 3 },
@@ -225,6 +246,7 @@ export function service(id) {
       { title: 'Airing soon', rows: [{ label: 'Night Kitchen · S1 E9', value: 'Mon 8:30 pm' }, { label: 'The Coastline · S2 E6', value: 'Wed 7:00 pm' }], empty: 'Nothing in the next 7 days' }
     ],
     hangar: hangarExtras(demoHangar()),
+    llm: llmExtras(demoLlm()),
     syncthing: [
       { title: 'Devices · 3 of 5 online', rows: [
         { label: 'laptop', value: 'online', level: 'ok' },
