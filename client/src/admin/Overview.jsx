@@ -1,6 +1,6 @@
 import { useTick } from '../api.js';
 import { ago, since, usedOf, duration, when, pct, n } from '../format.js';
-import { Area, Chip, Dot, Link, Ring, Spark, Ticks, Unavailable } from './parts.jsx';
+import { Area, Chip, DayBars, Dot, Link, PowerChart, Ring, Spark, Ticks, Unavailable } from './parts.jsx';
 import { SunChart, sunVerdict, hm12 } from '../sun.jsx';
 
 const okv = v => v && !v.error;
@@ -60,6 +60,33 @@ function Problems({ problems }) {
   );
 }
 
+// The host's smart plug: on/off, watts now, kWh today, today's curve and the last week
+function Power({ p, name }) {
+  if (!p) return null;
+  if (p.error) return <div className="power"><p className="note">Power plug not readable: {p.error}</p></div>;
+  const down = p.state === 'unavailable' || p.stale;
+  const level = down ? 'warn' : p.state === 'on' ? 'ok' : 'off';
+  const week = (p.days || []).filter(d => d.kwh != null);
+  const avg = week.length ? week.reduce((s, d) => s + d.kwh, 0) / week.length : null;
+  return (
+    <div className="power">
+      <div className="power-head">
+        <small>Power</small>
+        <Chip level={level}>{down ? 'not reporting' : p.state === 'on' ? 'plug on' : 'plug off'}</Chip>
+        <b>{p.watts != null && !down ? Math.round(p.watts) : '—'}<i> W now</i></b>
+        <b>{p.todayKwh != null ? p.todayKwh.toFixed(2) : '—'}<i> kWh today</i></b>
+      </div>
+      <PowerChart values={p.today} slots={p.slots} label={`${name} power today`} />
+      {week.length > 0 && (
+        <div className="power-week">
+          <DayBars days={p.days} label={`${name} energy per day`} />
+          <span>{avg.toFixed(2)} kWh/day<br /><small>last {week.length} day{week.length > 1 ? 's' : ''}</small></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function HostCard({ h }) {
   if (h.online === false || h.online === null) {
     return (
@@ -69,6 +96,7 @@ function HostCard({ h }) {
           <b>{h.online === null ? 'No data yet' : h.sleeps ? 'Asleep' : 'Offline'}</b>
           <span>{h.online === null ? 'Waiting for this host’s agent.' : h.sleeps ? 'Not on Tailscale. Normal when it sleeps.' : `Not on Tailscale${h.lastSeen ? ` ${since(h.lastSeen)}` : ''}.`}</span>
         </div>
+        <Power p={h.power} name={h.name} />
         <div className="hostfoot"><span>{h.lastSeen ? `last seen ${ago(h.lastSeen)}` : ''}</span></div>
       </article>
     );
@@ -87,6 +115,7 @@ function HostCard({ h }) {
           : <div className="metric"><small>Disk</small><b>{h.diskPercent ?? '—'}<i>%</i></b>{h.diskPercent != null && <div className={`bar ${level(h.diskPercent)}`}><span style={{ width: `${Math.min(100, h.diskPercent)}%` }} /></div>}</div>}
       </div>
       <Spark values={h.cpuHistory} label={`${h.name} CPU over the last 6 hours`} />
+      <Power p={h.power} name={h.name} />
       <div className="hostfoot">
         <span>{h.containers ? `${h.containers.running} of ${h.containers.total} containers running` : 'Docker not read'}</span>
         <span>up {duration(h.uptime)}</span>

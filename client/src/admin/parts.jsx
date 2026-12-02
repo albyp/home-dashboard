@@ -81,6 +81,88 @@ export function Spark({ values, label, minutes = 360 }) {
   );
 }
 
+const hhmm = minutes => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(Math.round(minutes % 60)).padStart(2, '0')}`;
+
+// Power through today (W), midnight to midnight: `values` are the slots so far
+// (null = no reading), `slots` the whole day. Crosshair and tooltip on hover/touch.
+export function PowerChart({ values, slots = 288, label }) {
+  const [hover, setHover] = useState(null);
+  const ref = useRef(null);
+  const have = (values || []).map((v, i) => [i, v]).filter(([, v]) => v != null);
+  if (have.length < 2) return <div className="spark empty">Collecting today’s readings…</div>;
+
+  const peak = Math.max(...have.map(([, v]) => v));
+  const top = Math.max(10, Math.ceil((peak * 1.15) / 5) * 5);
+  const per = (24 * 60) / slots;                         // minutes per slot
+  const x = i => ((i + 0.5) / slots) * 100;
+  const y = v => 54 - (clamp(v, 0, top) / top) * 50;
+  // Unbroken runs of readings; a gap (no data) breaks the line
+  const runs = [];
+  values.forEach((v, i) => {
+    if (v == null) return;
+    const run = runs[runs.length - 1];
+    if (run && run[run.length - 1][0] === i - 1) run.push([i, v]);
+    else runs.push([[i, v]]);
+  });
+  const pts = run => run.map(([i, v]) => `${x(i).toFixed(2)},${y(v).toFixed(2)}`);
+
+  const pick = e => {
+    const r = ref.current.getBoundingClientRect();
+    const i = Math.floor(((e.clientX - r.left) / r.width) * slots);
+    // Snap to the nearest slot that has a reading
+    let best = null;
+    for (const [j] of have) if (best == null || Math.abs(j - i) < Math.abs(best - i)) best = j;
+    setHover(best);
+  };
+  const now = have[have.length - 1];
+
+  return (
+    <div className="spark power-chart">
+      <div className="spark-plot" ref={ref} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHover(null)}>
+        <svg viewBox="0 0 100 56" preserveAspectRatio="none" role="img" aria-label={`${label}: now ${Math.round(now[1])} W, peak ${Math.round(peak)} W`}>
+          {[0.25, 0.5, 0.75].map(f => <line key={f} className="gridln v" x1={f * 100} x2={f * 100} y1="0" y2="56" />)}
+          <line className="gridln" x1="0" y1={y(top / 2)} x2="100" y2={y(top / 2)} />
+          {runs.map((run, k) => (
+            <g key={k}>
+              <path className="area-fill" d={`M${x(run[0][0]).toFixed(2)},54 L${pts(run).join(' L')} L${x(run[run.length - 1][0]).toFixed(2)},54 Z`} />
+              <polyline className="ln" points={pts(run).join(' ')} />
+            </g>
+          ))}
+          {hover != null && <line className="cross" x1={x(hover)} x2={x(hover)} y1="0" y2="56" />}
+        </svg>
+        {hover != null && (
+          <>
+            <span className="spark-dot" style={{ left: `${x(hover)}%`, top: `${(y(values[hover]) / 56) * 100}%` }} />
+            <span className="spark-tip" style={{ left: `${clamp(x(hover), 26, 74)}%` }}>
+              <b>{Math.round(values[hover])} W</b> · {hhmm(hover * per)}–{hhmm((hover + 1) * per)}
+            </span>
+          </>
+        )}
+      </div>
+      <div className="spark-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+      <p className="power-scale">peak {Math.round(peak)} W today · dashed line {top / 2} W</p>
+    </div>
+  );
+}
+
+// kWh per day as small bars, oldest first: [{ date: 'YYYY-MM-DD', kwh }]
+export function DayBars({ days, label }) {
+  const list = (days || []).filter(d => d.kwh != null);
+  if (!list.length) return null;
+  const top = Math.max(...list.map(d => d.kwh)) || 1;
+  const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+  return (
+    <div className="daybars" role="img" aria-label={`${label}: ${list.map(d => `${day(d.date)} ${d.kwh} kWh`).join(', ')}`}>
+      {days.map(d => (
+        <div key={d.date} className="daybar" title={d.kwh != null ? `${day(d.date)} ${d.date}: ${d.kwh} kWh` : `${day(d.date)}: no data`}>
+          <span className={d.kwh == null ? 'none' : ''} style={{ height: d.kwh == null ? 0 : `${Math.max(4, (d.kwh / top) * 100)}%` }} />
+          <small>{day(d.date).slice(0, 2)}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Ring gauge for a single share (0..max)
 export function Ring({ value, max = 100, level = '', label, children }) {
   const r = 17;

@@ -233,6 +233,23 @@
 .spark-tip b { font-weight: 600; }
 .spark-axis { display: flex; justify-content: space-between; font: 11px var(--f-mono); color: var(--muted); margin-top: 4px; }
 
+/* ── Host power (smart plug): state, today's curve, last week's kWh ── */
+.power { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.power-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+.power-head > small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.power-head .st { align-self: center; }
+.power-head b { font: 500 18px var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.power-head b i { font: 400 12px var(--f-body); color: var(--muted); font-style: normal; letter-spacing: 0; }
+.power-chart .gridln.v { stroke-dasharray: none; opacity: .6; }
+.power-scale { margin: 2px 0 0; font: 11px var(--f-mono); color: var(--muted); }
+.power-week { display: flex; align-items: flex-end; gap: 14px; }
+.power-week > span { font: 500 13px var(--f-mono); white-space: nowrap; text-align: right; }
+.power-week > span small { font: 400 11px var(--f-body); color: var(--muted); }
+.daybars { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; height: 44px; }
+.daybar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; min-width: 0; height: 100%; }
+.daybar span { display: block; width: 100%; max-width: 22px; background: var(--tone); border-radius: 3px 3px 0 0; }
+.daybar small { font: 10px var(--f-mono); color: var(--muted); }
+
 /* ── Ring gauge ── */
 .gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
 .ring { display: flex; align-items: center; gap: 12px; min-width: 0; }

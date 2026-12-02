@@ -15,11 +15,17 @@ host: tiny
 #   docker: a read-only socket proxy for that host
 #   sleeps: true for a machine that is often off on purpose (no "bad" alerts)
 #   checks: other Gatus checks on that machine, shown as off (not down) while it sleeps
+#   plug:   its smart plug in Home Assistant (needs sources.homeassistant): on/off,
+#           watts now, today's power curve and kWh per day on its tile. A name uses
+#           the Tapo entity ids (switch.<name>, sensor.<name>_current_consumption,
+#           sensor.<name>_today_s_consumption); or give { switch, watts, today }.
+#           Read only: the dashboard never switches a plug.
 hosts:
   - name: tiny
     model: Lenovo M920q · i7-8700T
     agent: /agent/tiny.json
     docker: tcp://127.0.0.1:2375
+    plug: tiny
   - name: raspi
     model: Raspberry Pi 4
     agent: https://raspi.${TAILNET}:8443/health.json

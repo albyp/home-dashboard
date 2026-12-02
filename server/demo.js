@@ -130,6 +130,28 @@ const DEMO_SOLAR = { systemKw: 6.6, feedInPeak: '15:00-21:00' };
 const cpuHistory =[28, 27, 24, 26, 20, 23, 12, 18, 22, 25, 21, 24, 26, 25, 22, 19, 17, 20, 23, 21, 18, 16, 14, 12]
   .map(v => 40 - v);
 
+// A host's smart plug (hosts[].plug): today's 5-minute power since midnight and the last week's kWh
+function demoPower({ base, busy, asleep = [], week }) {
+  const d = new Date();
+  const mins = d.getHours() * 60 + d.getMinutes();
+  const today = Array.from({ length: Math.ceil(mins / 5) }, (_, i) => {
+    const h = (i * 5) / 60;
+    // Hours asleep (negative = hours before now)
+    if (asleep.some(([a, b]) => h >= (a < 0 ? mins / 60 + a : a) && h < (b < 0 ? mins / 60 + b : b))) return 2.1;
+    const wave = Math.sin(i / 7) * 2 + Math.sin(i / 2.3) * 1.2;
+    const peak = h > 9 && h < 11 ? busy : h > 19 && h < 22 ? busy * 0.7 : 0;
+    return Math.round((base + wave + peak) * 10) / 10;
+  });
+  const days = week.map((kwh, i) => {
+    const day = new Date(d);
+    day.setDate(d.getDate() - (week.length - i));
+    return { date: day.toLocaleDateString('en-CA'), kwh };
+  });
+  const watts = today[today.length - 1];
+  const todayKwh = Math.round(today.reduce((s, w) => s + (w * 5) / 60, 0)) / 1000;
+  return { entity: 'switch.demo', state: 'on', watts, stale: false, updated: ago(0.2 * MIN), todayKwh, today, slots: 288, since: null, days };
+}
+
 export function admin() {
   const services = SERVICES;
   return {
@@ -148,9 +170,9 @@ export function admin() {
       tools: services.filter(s => s.kind === 'tool').map(({ check, ...s }) => s)
     },
     hosts: [
-      { name: 'tiny', model: 'Lenovo M920q · i7-8700T', online: true, cpu: 12, ram: { used: 9.8 * GB, total: 16 * GB }, temp: 41, uptime: 9 * 86400, diskPercent: 55, cpuHistory, containers: { running: 24, total: 25 } },
+      { name: 'tiny', model: 'Lenovo M920q · i7-8700T', online: true, cpu: 12, ram: { used: 9.8 * GB, total: 16 * GB }, temp: 41, uptime: 9 * 86400, diskPercent: 55, cpuHistory, containers: { running: 24, total: 25 }, power: demoPower({ base: 14, busy: 9, week: [null, null, 0.34, 0.36, 0.33, 0.41, 0.35] }) },
       { name: 'raspi', model: 'Raspberry Pi 4', online: true, cpu: 6, ram: { used: 1.1 * GB, total: 3.7 * GB }, temp: 48, uptime: 31 * 86400, diskPercent: 65, cpuHistory: cpuHistory.map(v => Math.max(2, v / 4)), containers: { running: 3, total: 3 } },
-      { name: 'rocky', model: 'WSL2 on the desktop PC', sleeps: true, online: false, lastSeen: ago(9 * HOUR), cpu: null, ram: null, temp: null, uptime: null, diskPercent: null, cpuHistory: [], containers: null }
+      { name: 'rocky', model: 'WSL2 on the desktop PC', sleeps: true, online: false, lastSeen: ago(9 * HOUR), cpu: null, ram: null, temp: null, uptime: null, diskPercent: null, cpuHistory: [], containers: null, power: demoPower({ base: 95, busy: 140, asleep: [[0, 7.5], [-9, 24]], week: [1.9, 2.4, 1.2, 2.8, 2.2, 3.1, 1.7] }) }
     ],
     network: {
       internet: { up: true, latencyMs: 9 },

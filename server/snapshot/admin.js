@@ -8,6 +8,7 @@ import { getSyncthing } from '../sources/syncthing.js';
 import { getRepos } from '../sources/repos.js';
 import { adguard, internet, jellyfinSessions, jellyfinAddedThisWeek, seerrRequests, arrDetails, qbittorrent, vpn } from '../sources/apps.js';
 import { humidors } from '../sources/homeassistant.js';
+import { plugPower } from '../sources/power.js';
 import { betbot } from '../sources/betbot.js';
 import { claudeUsage } from '../sources/claude.js';
 import { vaultToday } from '../sources/vault.js';
@@ -21,10 +22,11 @@ const RANK = { bad: 3, warn: 2, unknown: 1, ok: 0 };
 
 async function hostTile(config, host, ts) {
   const isLocal = host.name === config.host;
-  const [agent, local, containers] = await Promise.all([
+  const [agent, local, containers, power] = await Promise.all([
     getAgent(host),
     isLocal ? getLocalStats() : null,
-    getContainers(host)
+    getContainers(host),
+    plugPower(config, host)
   ]);
   const node = ts?.nodes?.find(n => n.name === (host.tailscale || host.name).toLowerCase());
   const agentFresh = ok(agent) && agent.ageMinutes <= 15;
@@ -50,6 +52,8 @@ async function hostTile(config, host, ts) {
     diskPercent: rootDisk ? Math.round((rootDisk.used / rootDisk.total) * 100) : null,
     cpuHistory: ok(local) ? local.cpuHistory : agent?.stats?.cpuHistory || [],
     containers: ok(containers) ? { running: containers.filter(c => c.state === 'running').length, total: containers.length } : null,
+    // Its smart plug in Home Assistant (hosts[].plug), or null without one
+    power: power ? (ok(power) ? power : { error: power.error }) : null,
     agent,
     containerList: ok(containers) ? containers : null
   };
@@ -85,6 +89,11 @@ function problems(config, d) {
     if (h.online === null) add('warn', `No data from ${h.name}`, 'its host agent, Tailscale and Docker are not reachable', null);
     const agent = h.agent;
     if (ok(agent) && agent.ageMinutes > 30 && h.online) add('warn', `${h.name} health report is stale`, `last report ${agent.ageMinutes} min ago`, agent.generatedAt);
+    // Its smart plug: the plug itself stays powered while the machine sleeps, so it should always report
+    const p = h.power;
+    if (p?.error) add('warn', `${h.name}'s power plug not readable`, p.error, null);
+    else if (p && (p.state === 'unavailable' || p.stale)) add('warn', `${h.name}'s power plug is not reporting`, `${p.entity} in Home Assistant`, p.updated);
+    else if (p && p.state === 'off' && !h.sleeps) add('bad', `${h.name}'s power plug is switched off`, p.entity, p.updated);
   }
   for (const disk of d.storage.disks) {
     if (disk.percent >= config.thresholds.diskBad) add('bad', `${disk.label} is ${disk.percent}% full`, disk.host, null);
