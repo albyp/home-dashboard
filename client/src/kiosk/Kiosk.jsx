@@ -316,7 +316,7 @@ function House({ house, reload }) {
       {house.humidors?.length > 0 && (
         <article className="k-card">
           <div className="k-eyebrow">Humidors</div>
-          {house.humidors.map(h => <div className="k-humi" key={h.name}><span>{h.name}</span><b>{h.humidity ?? '—'}%</b></div>)}
+          {house.humidors.map(h => <div className="k-humi" key={h.name}><span>{h.name}</span><b>{h.humidity ?? '—'}%{h.temperature != null && <small> · {h.temperature}°</small>}</b></div>)}
           <p className="k-hint">
             {house.humidors.every(h => h.ok) ? <span className="k-ok">All in range</span> : <span className="k-warn">{house.humidors.filter(h => !h.ok).map(h => `${h.name} ${h.label}`).join(' · ')}</span>}
             {house.humidorRange ? ` · ${house.humidorRange[0]}–${house.humidorRange[1]}% target` : ''}
@@ -429,7 +429,7 @@ export default function Kiosk() {
         {!data ? <p className="k-hint">{error ? `Can't reach the dashboard: ${error}` : 'Loading…'}</p> : (
           <>
             {tab === 'today' && (
-              <section className="k-panel k-today">
+              <section className={`k-panel k-today cols-${1 + (data.calendar ? 1 : 0) + (data.tasks ? 1 : 0)}`}>
                 <Agenda events={data.calendar} />
                 <Tasks lists={data.tasks} reload={reload} />
                 <div className="k-stack">

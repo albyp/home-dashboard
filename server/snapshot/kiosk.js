@@ -70,7 +70,14 @@ export async function kioskSnapshot() {
     dinner: dinner == null ? undefined : ok(dinner) ? dinner.dinner : keep(dinner),
     house: h ? {
       ...keep(h),
-      humidors: ok(hum) ? hum.humidors.map(x => ({ name: x.name, humidity: x.humidity, ok: x.status.level === 'ok', label: x.status.label })) : null,
+      // Rounded for a glance: the sensors report two decimals
+      humidors: ok(hum) ? hum.humidors.map(x => ({
+        name: x.name,
+        humidity: x.humidity == null ? null : Math.round(x.humidity * 10) / 10,
+        temperature: x.temperature == null ? null : Math.round(x.temperature),
+        ok: x.status.level === 'ok',
+        label: x.status.label
+      })) : null,
       humidorRange: ok(hum) ? hum.limits.humidity : null
     } : null,
     media: {
