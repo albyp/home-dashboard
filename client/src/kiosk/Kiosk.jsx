@@ -76,13 +76,15 @@ function Header({ weather, now }) {
 // ---------- Today ----------
 function Agenda({ events }) {
   if (!events) return null;
-  const today = new Date().toDateString();
+  const tomorrow = new Date();
+  tomorrow.setHours(24, 0, 0, 0);
   const now = Date.now();
   const groups = [['Today', []], ['Tomorrow', []]];
   if (okv(events) || Array.isArray(events)) {
     for (const e of events) {
       const d = new Date(e.allDay ? `${e.start}T12:00:00` : e.start);
-      groups[d.toDateString() === today ? 0 : 1][1].push(e);
+      // Anything that starts before tomorrow (including still running from yesterday) is today's
+      groups[d < tomorrow ? 0 : 1][1].push(e);
     }
   }
   return (

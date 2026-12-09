@@ -82,6 +82,10 @@ The admin overview can show Claude subscription usage (5-hour and weekly limits)
 
 `sources.vault` shows notes new or changed today in an Obsidian vault mounted read-only (`VAULT_DIR`). A note is new when its frontmatter `date:` is today.
 
+### Calendar from an iCal link (no Google Cloud)
+
+For the kiosk calendar alone, a calendar's private iCal link is enough. In Google Calendar: Settings → the calendar → **Integrate calendar** → **Secret address in iCal format**. Put it in `.env` (it is a secret: anyone with it can read the calendar), e.g. `CALENDAR_ICS_FAMILY=https://calendar.google.com/calendar/ical/…/basic.ics`, and list it under `kiosk.calendars` with `ical: ${CALENDAR_ICS_FAMILY}`. One entry per calendar. Repeating events are expanded on the server. Tasks still need the Google setup below.
+
 ### Google (kiosk calendar and tasks)
 
 1. In Google Cloud, create a project. Enable the Calendar API and the Tasks API. Create an OAuth client of type **Desktop app**.

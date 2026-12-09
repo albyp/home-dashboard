@@ -227,8 +227,13 @@ home:
 # ---------------------------------------------------------------------------
 # Kiosk (/kiosk). Family screen: no system stats, no betbot.
 kiosk:
+  # Either a private iCal link (no Google Cloud setup; read only), or a Google
+  # calendar id read through sources.google. Links are secrets: keep them in .env.
+  # Google Calendar: Settings → the calendar → "Secret address in iCal format".
   calendars:
-    - id: ${GOOGLE_FAMILY_CALENDAR_ID}
+    - name: Family
+      ical: ${CALENDAR_ICS_FAMILY:-}
+    # - id: ${GOOGLE_FAMILY_CALENDAR_ID}
   # Google Tasks lists shown as chips. Ticking a task marks it done in Google Tasks.
   taskLists:
     - id: ${GOOGLE_TASKS_FAMILY}

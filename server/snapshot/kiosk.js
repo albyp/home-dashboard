@@ -2,7 +2,8 @@ import { loadConfig } from '../config.js';
 import { getGatus, findCheck } from '../sources/gatus.js';
 import { internet, jellyfinResume, seerrRequests, tandoorToday } from '../sources/apps.js';
 import { humidors, people, house } from '../sources/homeassistant.js';
-import { calendar, tasks } from '../sources/google.js';
+import { calendar as googleCalendar, tasks } from '../sources/google.js';
+import { icalCalendar } from '../sources/ical.js';
 import { weather } from '../sources/weather.js';
 import { solar } from '../sources/solar.js';
 import { bins } from '../sources/bins.js';
@@ -40,6 +41,16 @@ async function systemSummary(config) {
     message = `${broken.map(b => b.name).join(', ')} are down. Tell Alby if they stay that way.`;
   }
   return { level, headline, message, services };
+}
+
+// Google (OAuth) and iCal-link calendars, merged. null when neither is set up.
+async function calendar(config) {
+  const parts = (await Promise.all([googleCalendar(config), icalCalendar(config)])).filter(p => p != null);
+  if (!parts.length) return null;
+  const good = parts.filter(Array.isArray);
+  if (!good.length) return parts[0];
+  const at = e => new Date(e.allDay ? `${e.start}T00:00:00` : e.start);
+  return good.flat().sort((a, b) => at(a) - at(b));
 }
 
 export async function kioskSnapshot() {
