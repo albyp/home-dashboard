@@ -1,3 +1,4 @@
+import { byMachine } from '../groups.js';
 import { useTick } from '../api.js';
 import { ago, since, usedOf, duration, when, pct, n } from '../format.js';
 import { Area, Chip, DayBars, Dot, Link, PowerChart, Ring, Spark, Ticks, Unavailable } from './parts.jsx';
@@ -258,30 +259,35 @@ function Syncthing({ st }) {
   );
 }
 
-function Checks({ checks }) {
+function Checks({ checks, hosts }) {
   if (!checks) return null;
-  if (checks.error) return <Area title="Apps & tools"><Unavailable what="Gatus" error={checks.error} /></Area>;
+  if (checks.error) return <Area title="Services"><Unavailable what="Gatus" error={checks.error} /></Area>;
   const passing = checks.filter(c => c.status === 'ok').length;
   return (
-    <Area title="Apps & tools" summary={`${passing} of ${checks.length} checks passing · last 24 h from Gatus`}>
+    <Area title="Services" summary={`${passing} of ${checks.length} checks passing · last 24 h from Gatus`}>
       <article className="card">
         <table className="checks apps">
-          <thead><tr><th>Service</th><th>Host</th><th>Last 24 h</th><th className="n">Uptime</th><th className="n">Response</th></tr></thead>
-          <tbody>
-            {checks.map(c => (
-              <tr key={c.key} className={c.status === 'bad' ? 'down' : ''}>
-                <td className="c-svc">
-                  {c.serviceId
-                    ? <Link className="svc" to={`/s/${c.serviceId}`}><Dot status={c.status} />{c.display}</Link>
-                    : <span className="svc"><Dot status={c.status} />{c.display}</span>}
-                </td>
-                <td className="tag c-host">{c.host || c.group || '—'}</td>
-                <td className="c-ticks"><Ticks ticks={c.ticks} /></td>
-                <td className="n c-up">{pct(c.uptime24h)}</td>
-                <td className="n c-resp">{c.status === 'bad' && c.httpStatus ? c.httpStatus : c.responseMs != null ? `${c.responseMs} ms` : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
+          <thead><tr><th>Service</th><th>Last 24 h</th><th className="n">Uptime</th><th className="n">Response</th></tr></thead>
+          {byMachine(checks, hosts).map(m => (
+            <tbody key={m.name}>
+              <tr className="grp-host"><th colSpan={4}>{m.name}</th></tr>
+              {m.categories.flatMap(cat => [
+                <tr className="grp-cat" key={`cat-${cat.name}`}><th colSpan={4}>{cat.name}</th></tr>,
+                ...cat.items.map(c => (
+                  <tr key={c.key} className={c.status === 'bad' ? 'down' : ''}>
+                    <td className="c-svc">
+                      {c.serviceId
+                        ? <Link className="svc" to={`/s/${c.serviceId}`}><Dot status={c.status} />{c.display}</Link>
+                        : <span className="svc"><Dot status={c.status} />{c.display}</span>}
+                    </td>
+                    <td className="c-ticks"><Ticks ticks={c.ticks} /></td>
+                    <td className="n c-up">{pct(c.uptime24h)}</td>
+                    <td className="n c-resp">{c.status === 'bad' && c.httpStatus ? c.httpStatus : c.responseMs != null ? `${c.responseMs} ms` : '—'}</td>
+                  </tr>
+                ))
+              ])}
+            </tbody>
+          ))}
         </table>
       </article>
     </Area>
@@ -577,7 +583,7 @@ export default function Overview({ poll }) {
         <Syncthing st={data.syncthing} />
       </div>
 
-      <Checks checks={data.checks} />
+      <Checks checks={data.checks} hosts={data.hosts} />
       <Home home={data.home} />
       <HangarCard h={data.hangar} />
       <LlmCard l={data.llm} />

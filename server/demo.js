@@ -73,21 +73,21 @@ function check(name, { status = 'ok', ms = 30, uptime = 1, down = [], slow = [],
 }
 
 const SERVICES = [
-  ['jellyfin', 'app', 'Jellyfin', check('Jellyfin', { ms: 38 })],
-  ['seerr', 'app', 'Seerr', check('Seerr', { ms: 64, slow: [31] })],
-  ['home-assistant', 'app', 'Home Assistant', check('Home Assistant', { ms: 22 })],
-  ['tandoor', 'app', 'Tandoor', check('Tandoor', { ms: 91 })],
-  ['actual-budget', 'app', 'Actual Budget', check('Actual Budget', { ms: 17 })],
-  ['adguard-home', 'tool', 'AdGuard Home', check('AdGuard Home', { ms: 11 })],
-  ['sonarr', 'tool', 'Sonarr', check('Sonarr', { status: 'bad', http: 502, ms: 12, uptime: 0.989, down: [47], failingFor: 14 * MIN })],
-  ['radarr', 'tool', 'Radarr', check('Radarr', { ms: 29 })],
-  ['prowlarr', 'tool', 'Prowlarr', check('Prowlarr', { ms: 33 })],
-  ['qbittorrent', 'tool', 'qBittorrent', check('qBittorrent', { ms: 44, uptime: 0.996, down: [12] })],
-  ['syncthing', 'tool', 'Syncthing', check('Syncthing', { ms: 9 })],
-  ['hangar', 'tool', 'Hangar', check('Hangar', { ms: 3 })],
-  ['llm', 'tool', 'LLM', check('Open WebUI', { ms: 6 })],
-  ['gatus', 'tool', 'Gatus', check('Gatus', { ms: 4 })]
-].map(([id, kind, name, c]) => ({ id, kind, name, host: id === 'adguard-home' ? 'tiny' : 'tiny', url: '#', status: c.status, check: c }));
+  ['jellyfin', 'Media', 'rocky', 'Jellyfin', check('Jellyfin', { ms: 38 })],
+  ['seerr', 'Media', 'rocky', 'Seerr', check('Seerr', { ms: 64, slow: [31] })],
+  ['home-assistant', 'Home', 'tiny', 'Home Assistant', check('Home Assistant', { ms: 22 })],
+  ['tandoor', 'Home', 'tiny', 'Tandoor', check('Tandoor', { ms: 91 })],
+  ['actual-budget', 'Home', 'tiny', 'Actual Budget', check('Actual Budget', { ms: 17 })],
+  ['adguard-home', 'Network tools', 'tiny', 'AdGuard Home', check('AdGuard Home', { ms: 11 })],
+  ['sonarr', 'ARR stack', 'rocky', 'Sonarr', check('Sonarr', { status: 'bad', http: 502, ms: 12, uptime: 0.989, down: [47], failingFor: 14 * MIN })],
+  ['radarr', 'ARR stack', 'rocky', 'Radarr', check('Radarr', { ms: 29 })],
+  ['prowlarr', 'ARR stack', 'rocky', 'Prowlarr', check('Prowlarr', { ms: 33 })],
+  ['qbittorrent', 'ARR stack', 'rocky', 'qBittorrent', check('qBittorrent', { ms: 44, uptime: 0.996, down: [12] })],
+  ['syncthing', 'File management', 'tiny', 'Syncthing', check('Syncthing', { ms: 9 })],
+  ['hangar', 'AI', 'tiny', 'Hangar', check('Hangar', { ms: 3 })],
+  ['llm', 'AI', 'tiny', 'LLM', check('Open WebUI', { ms: 6 })],
+  ['gatus', 'Monitoring', 'tiny', 'Gatus', check('Gatus', { ms: 4 })]
+].map(([id, category, host, name, c]) => ({ id, category, host, name, url: '#', status: c.status, check: c }));
 
 // A made-up Open-Meteo-shaped forecast: sunrise 6:00, sunset 7:30pm,
 // today mostly sunny, tomorrow cloudier. Fed through the real analyse().
@@ -165,10 +165,7 @@ export function admin() {
       { level: 'warn', title: 'tiny: OS updates', detail: 'Reboot needed · kernel 6.8.0-49 installed', since: ago(5 * HOUR) },
       { level: 'warn', title: 'homelab: 2 to push', detail: 'betbot: 1 uncommitted', since: null }
     ],
-    sidebar: {
-      apps: services.filter(s => s.kind === 'app').map(({ check, ...s }) => s),
-      tools: services.filter(s => s.kind === 'tool').map(({ check, ...s }) => s)
-    },
+    sidebar: services.map(({ check, ...s }) => s),
     hosts: [
       { name: 'tiny', model: 'Lenovo M920q · i7-8700T', online: true, cpu: 12, ram: { used: 9.8 * GB, total: 16 * GB }, temp: 41, uptime: 9 * 86400, diskPercent: 55, cpuHistory, containers: { running: 24, total: 25 }, power: demoPower({ base: 14, busy: 9, week: [null, null, 0.34, 0.36, 0.33, 0.41, 0.35] }) },
       { name: 'rocky', model: 'WSL2 on the desktop PC', sleeps: true, online: false, lastSeen: ago(9 * HOUR), cpu: null, ram: null, temp: null, uptime: null, diskPercent: null, cpuHistory: [], containers: null, power: demoPower({ base: 95, busy: 140, asleep: [[0, 7.5], [-9, 24]], week: [1.9, 2.4, 1.2, 2.8, 2.2, 3.1, 1.7] }) }
@@ -214,7 +211,7 @@ export function admin() {
         { id: 'secrets', label: 'secrets', devices: ['tiny', 'rocky'], state: 'up to date', level: 'ok', lastChange: ago(3 * 86400000), needBytes: 0 }
       ]
     },
-    checks: services.map(s => ({ ...s.check, serviceId: s.id, host: s.host, display: s.name })),
+    checks: services.map(s => ({ ...s.check, serviceId: s.id, host: s.host, category: s.category, display: s.name })),
     home: {
       humidors: {
         limits: { humidity: [65, 70], temperature: [16, 21] },
@@ -302,7 +299,7 @@ export function service(id) {
   return {
     demo: true,
     generatedAt: new Date().toISOString(),
-    service: { id: s.id, kind: s.kind, name: s.name, host: s.host, url: s.url, container: s.id },
+    service: { id: s.id, category: s.category, name: s.name, host: s.host, url: s.url, container: s.id },
     status: s.status,
     check: { ...s.check, uptime24h: s.check.uptime24h },
     container: { name: s.id, image: `lscr.io/linuxserver/${s.id}:latest`, state: 'running', status: 'Up 2 days', health: null },

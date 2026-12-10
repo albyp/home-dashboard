@@ -27,10 +27,12 @@ export function slug(name) {
   return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-function normaliseService(svc, kind) {
+// One list of services. The sidebar and the Overview group them by machine (host),
+// then by category. Older configs split them into apps: and tools:, still read.
+function normaliseService(svc) {
   return {
     id: svc.id || slug(svc.name),
-    kind,
+    category: svc.category || null,
     name: svc.name,
     host: svc.host || null,
     url: svc.url || null,
@@ -61,8 +63,7 @@ export function loadConfig() {
     title: raw.title || 'home-dashboard',
     host: raw.host || null,
     hosts: (raw.hosts || []).map(h => ({ sleeps: false, ...h })),
-    apps: (raw.apps || []).map(s => normaliseService(s, 'app')),
-    tools: (raw.tools || []).map(s => normaliseService(s, 'tool')),
+    services: [...(raw.services || []), ...(raw.apps || []), ...(raw.tools || [])].map(normaliseService),
     sources: raw.sources || {},
     repos: raw.repos || [],
     thresholds: { diskWarn: 85, diskBad: 95, backupHours: 26, ...(raw.thresholds || {}) },
@@ -74,5 +75,5 @@ export function loadConfig() {
 }
 
 export function allServices(config = loadConfig()) {
-  return [...config.apps, ...config.tools];
+  return config.services;
 }

@@ -16,7 +16,7 @@ export default function Service({ id }) {
       <header className="topbar">
         <h1 className="svc-title"><Dot status={data.status} />{s.name}</h1>
         <div className="meta">
-          <span>{s.kind === 'app' ? 'App' : 'Tool'}{s.host ? ` · ${s.host}` : ''}{s.container ? ` · container ${s.container}` : ''}</span>
+          <span>{[s.host, s.category, s.container && `container ${s.container}`].filter(Boolean).join(' · ')}</span>
           {s.url && <a className="btn" href={s.url} target="_blank" rel="noreferrer">Open {s.name} ↗</a>}
           {data.demo && <span className="mockflag">Demo data</span>}
         </div>

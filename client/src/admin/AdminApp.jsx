@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePoll } from '../api.js';
+import { byMachine } from '../groups.js';
 import { Dot, Link } from './parts.jsx';
 import Overview from './Overview.jsx';
 import Service from './Service.jsx';
@@ -38,17 +39,21 @@ function worst(problems) {
   return 'ok';
 }
 
-function NavList({ label, items, path }) {
-  if (!items?.length) return null;
+// One block per machine, with its services under category subheadings
+function NavMachine({ machine, asleep, path }) {
   return (
-    <nav className="navgroup list" aria-label={label}>
-      <div className="navlabel">{label}</div>
-      {items.map(s => (
-        <Link key={s.id} to={`/s/${s.id}`} className={`nav${path === `/s/${s.id}` ? ' active' : ''}`}>
-          <Dot status={s.status} label={`${s.name}: ${s.status}`} />
-          {s.name}
-          {s.host && <span className="host">{s.host}</span>}
-        </Link>
+    <nav className="navgroup list" aria-label={machine.name}>
+      <div className="navlabel">{machine.name}{asleep && <span className="asleep">asleep</span>}</div>
+      {machine.categories.map(c => (
+        <div className="navcat" key={c.name}>
+          <div className="navsub">{c.name}</div>
+          {c.items.map(s => (
+            <Link key={s.id} to={`/s/${s.id}`} className={`nav${path === `/s/${s.id}` ? ' active' : ''}`}>
+              <Dot status={s.status} label={`${s.name}: ${s.status}`} />
+              {s.name}
+            </Link>
+          ))}
+        </div>
       ))}
     </nav>
   );
@@ -115,8 +120,10 @@ export default function AdminApp({ path }) {
           <nav className="navgroup">
             <Link to="/" className={`nav${!serviceId ? ' active' : ''}`}><Dot status={status} label="Overall status" />Overview</Link>
           </nav>
-          <NavList label="Apps" items={data?.sidebar?.apps} path={path} />
-          <NavList label="Tools" items={data?.sidebar?.tools} path={path} />
+          {byMachine(data?.sidebar, data?.hosts).map(m => {
+            const h = data.hosts.find(x => x.name === m.host);
+            return <NavMachine key={m.name} machine={m} asleep={h?.sleeps && h.online === false} path={path} />;
+          })}
         </div>
         <div className="side-foot">
           <ThemePicker theme={theme} setTheme={setTheme} />

@@ -173,7 +173,7 @@ export async function adminSnapshot() {
 
   const services = allServices(config).map(svc => {
     const { status, check } = serviceStatus(svc, gatus, hosts);
-    return { id: svc.id, kind: svc.kind, type: svc.type, name: svc.name, host: svc.host, url: svc.url, status, check };
+    return { id: svc.id, category: svc.category, type: svc.type, name: svc.name, host: svc.host, url: svc.url, status, check };
   });
 
   const disks = hosts.flatMap(h => ok(h.agent) ? (h.agent.disks || []).map(dk => ({
@@ -207,12 +207,12 @@ export async function adminSnapshot() {
     // Checks that belong to a sidebar service first, then any other Gatus checks
     checks: checks
       ? [
-        ...services.filter(s => s.check).map(s => ({ ...s.check, status: s.status === 'off' ? 'off' : s.check.status, serviceId: s.id, host: s.host, display: s.name })),
+        ...services.filter(s => s.check).map(s => ({ ...s.check, status: s.status === 'off' ? 'off' : s.check.status, serviceId: s.id, host: s.host, category: s.category, display: s.name })),
         ...checks.filter(c => !services.some(s => s.check?.key === c.key)).map(c => {
           // A check listed under a machine that sleeps on purpose (hosts[].checks) is just off while it sleeps
           const owner = config.hosts.find(h => (h.checks || []).includes(c.name));
           const asleep = owner?.sleeps && hosts.find(h => h.name === owner.name)?.online === false;
-          return { ...c, status: asleep ? 'off' : c.status, serviceId: null, host: owner?.name || null, display: c.name };
+          return { ...c, status: asleep ? 'off' : c.status, serviceId: null, host: owner?.name || null, category: null, display: c.name };
         })
       ]
       : gatus,
@@ -235,10 +235,7 @@ export async function adminSnapshot() {
     title: config.title,
     host: config.host,
     problems: problems(config, { ...d, hosts }),
-    sidebar: {
-      apps: services.filter(s => s.kind === 'app').map(({ check, ...s }) => s),
-      tools: services.filter(s => s.kind === 'tool').map(({ check, ...s }) => s)
-    },
+    sidebar: services.map(({ check, ...s }) => s),
     ...d,
     services: undefined
   };

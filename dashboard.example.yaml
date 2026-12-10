@@ -14,7 +14,8 @@ host: tiny
 #   agent:  a path (for this host, mounted into the container) or an https URL
 #   docker: a read-only socket proxy for that host
 #   sleeps: true for a machine that is often off on purpose (no "bad" alerts)
-#   checks: other Gatus checks on that machine, shown as off (not down) while it sleeps
+#   checks: other Gatus checks on that machine: listed under it on the Overview, and
+#           shown as off (not down) while it sleeps
 #   plug:   its smart plug in Home Assistant (needs sources.homeassistant): on/off,
 #           watts now, today's power curve and kWh per day on its tile. A name uses
 #           the Tapo entity ids (switch.<name>, sensor.<name>_current_consumption,
@@ -33,75 +34,91 @@ hosts:
     checks: [Rocky Ollama]
 
 # ---------------------------------------------------------------------------
-# Sidebar. Apps are what the homelab serves people; tools are what you run it with.
+# Services: the sidebar and the Overview's checks table group them by machine
+# (host), then by category. Machines follow the hosts list above; categories keep
+# the order they first appear in here. No host or category: listed under "Other".
+#   category:  any name, e.g. Media, ARR stack, Network tools, File management
 #   check:     the Gatus endpoint name (defaults to the service name)
 #   container: the Docker container name, for the service page
 #   type:      adds a service page section from that app's own API
-#              (sonarr, radarr, seerr, adguard, jellyfin)
-apps:
+#              (sonarr, radarr, seerr, adguard, jellyfin, qbittorrent, syncthing,
+#              restic, hangar, llm)
+# (Older configs with separate apps: and tools: lists still work.)
+services:
   - name: Jellyfin
+    category: Media
     host: tiny
     url: https://tiny.${TAILNET}:8096
     container: jellyfin
     type: jellyfin
   - name: Seerr
+    category: Media
     host: tiny
     url: https://tiny.${TAILNET}:5055
     container: seerr
     type: seerr
-  - name: Home Assistant
-    host: tiny
-    url: https://tiny.${TAILNET}:8123
-    container: homeassistant
-  - name: Tandoor
-    host: tiny
-    url: https://tiny.${TAILNET}:8081
-    container: tandoor
-  - name: Actual Budget
-    host: tiny
-    url: https://tiny.${TAILNET}:5006
-    container: actual
-
-tools:
-  - name: AdGuard Home
-    host: tiny
-    url: https://tiny.${TAILNET}:3000
-    container: adguardhome
-    type: adguard
   - name: Sonarr
+    category: ARR stack
     host: tiny
     url: https://tiny.${TAILNET}:8989
     container: sonarr
     type: sonarr
   - name: Radarr
+    category: ARR stack
     host: tiny
     url: https://tiny.${TAILNET}:7878
     container: radarr
     type: radarr
   - name: Prowlarr
+    category: ARR stack
     host: tiny
     url: https://tiny.${TAILNET}:9696
     container: prowlarr
   - name: qBittorrent
+    category: ARR stack
     host: tiny
     url: https://tiny.${TAILNET}:8080
     container: qbittorrent
     type: qbittorrent        # page shows the VPN (sources.vpn) and transfers
+  - name: Home Assistant
+    category: Home
+    host: tiny
+    url: https://tiny.${TAILNET}:8123
+    container: homeassistant
+  - name: Tandoor
+    category: Home
+    host: tiny
+    url: https://tiny.${TAILNET}:8081
+    container: tandoor
+  - name: Actual Budget
+    category: Home
+    host: tiny
+    url: https://tiny.${TAILNET}:5006
+    container: actual
+  - name: AdGuard Home
+    category: Network tools
+    host: tiny
+    url: https://tiny.${TAILNET}:3000
+    container: adguardhome
+    type: adguard
   - name: Syncthing
+    category: File management
     host: tiny
     url: https://tiny.${TAILNET}:8384
     type: syncthing          # page shows devices, who is behind, every folder
-  - name: Gatus
-    host: tiny
-    url: https://tiny.${TAILNET}:8090
-    container: gatus
   - name: LLM
+    category: AI
     id: llm
     host: tiny
     url: http://tiny:8080          # Open WebUI
     check: Open WebUI
     container: open-webui
     type: llm                # page shows chat backend, Ollama models, MCP
+  - name: Gatus
+    category: Monitoring
+    host: tiny
+    url: https://tiny.${TAILNET}:8090
+    container: gatus
 
 # ---------------------------------------------------------------------------
 # Sources. Leave one out and its panel is hidden.

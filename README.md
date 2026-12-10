@@ -10,11 +10,11 @@ It runs on any Linux host with Docker (currently `tiny`) and is reached over Tai
   - System health (SMART, filesystems, backups, OS updates).
   - Repos (anything not pushed to GitHub).
   - Syncthing folders.
-  - The apps and tools, with 24 hours of Gatus checks.
+  - The services, by machine and category, with 24 hours of Gatus checks.
   - Home: humidors and betbot.
   - Today and this week.
 
-  A sidebar lists the **apps** (what the homelab serves people) and the **tools** (what you run it with), each with a status dot. Each one has its own page with details from its API.
+  A sidebar lists the services by machine, then by category (Media, ARR stack, Network tools, …), each with a status dot. Each one has its own page with details from its API.
 - **Kiosk** (`/kiosk`, kiosk login). The family screen has four tabs:
   - **Today:** Google Calendar, Google Tasks (tick them off), bins night, who's home and tonight's dinner.
   - **House:** Home Assistant scenes, lights and climate.
@@ -40,7 +40,7 @@ It runs on any Linux host with Docker (currently `tiny`) and is reached over Tai
 ```bash
 git clone https://github.com/albyp/home-dashboard.git ~/LocalGit/home-dashboard
 cd ~/LocalGit/home-dashboard
-cp dashboard.example.yaml dashboard.yaml     # then edit: hosts, apps, tools, kiosk
+cp dashboard.example.yaml dashboard.yaml     # then edit: hosts, services, kiosk
 cp .env.example .env && chmod 600 .env       # then fill in keys
 sudo ./host-agent/install.sh                 # SMART, disks, updates → /var/lib/home-dashboard/health.json
 docker compose up -d --build
@@ -62,7 +62,7 @@ Old `http://<host>:3001/...` links: `sudo tailscale serve --bg --http=3001 http:
 
 ### Gatus
 
-`gatus/config.example.yaml` is a starting point. Endpoint names must match the apps' and tools' `check:` (or `name:`) in `dashboard.yaml`. Keep about 300 results per endpoint at a 5-minute interval, so the 24-hour bars fill.
+`gatus/config.example.yaml` is a starting point. Endpoint names must match the services' `check:` (or `name:`) in `dashboard.yaml`. Keep about 300 results per endpoint at a 5-minute interval, so the 24-hour bars fill.
 
 ### Claude usage (optional)
 
