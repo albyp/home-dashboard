@@ -2,7 +2,6 @@
 
 One page that tells you whether the homelab is fine, plus a family touchscreen page.
 It runs on any Linux host with Docker (currently `tiny`) and is reached over Tailscale only.
-It used to be called `raspi-server`, when it ran on the Pi.
 
 - **Overview** (`/`, admin login). This page is fixed. From top to bottom:
   - What's wrong.

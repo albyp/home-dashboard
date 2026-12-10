@@ -171,20 +171,18 @@ export function admin() {
     },
     hosts: [
       { name: 'tiny', model: 'Lenovo M920q · i7-8700T', online: true, cpu: 12, ram: { used: 9.8 * GB, total: 16 * GB }, temp: 41, uptime: 9 * 86400, diskPercent: 55, cpuHistory, containers: { running: 24, total: 25 }, power: demoPower({ base: 14, busy: 9, week: [null, null, 0.34, 0.36, 0.33, 0.41, 0.35] }) },
-      { name: 'raspi', model: 'Raspberry Pi 4', online: true, cpu: 6, ram: { used: 1.1 * GB, total: 3.7 * GB }, temp: 48, uptime: 31 * 86400, diskPercent: 65, cpuHistory: cpuHistory.map(v => Math.max(2, v / 4)), containers: { running: 3, total: 3 } },
       { name: 'rocky', model: 'WSL2 on the desktop PC', sleeps: true, online: false, lastSeen: ago(9 * HOUR), cpu: null, ram: null, temp: null, uptime: null, diskPercent: null, cpuHistory: [], containers: null, power: demoPower({ base: 95, busy: 140, asleep: [[0, 7.5], [-9, 24]], week: [1.9, 2.4, 1.2, 2.8, 2.2, 3.1, 1.7] }) }
     ],
     network: {
       internet: { up: true, latencyMs: 9 },
       adguard: { queries: 18402, blockedPercent: 21.4, topClient: 'living-room-tv' },
-      tailscale: { online: 5, total: 7, exitNodes: ['raspi'] },
+      tailscale: { online: 5, total: 7, exitNodes: [] },
       vpn: { provider: 'VPN', running: true, exitIp: '203.0.113.40', city: 'Sydney', country: 'Australia', org: 'Example Hosting', leak: false, homeChecked: true, asleep: false, link: '/s/qbittorrent' }
     },
     storage: {
       disks: [
         { host: 'tiny', label: 'tiny · NVMe', used: 141 * GB, total: 256 * GB, percent: 55 },
-        { host: 'tiny', label: 'tiny · /srv/media', used: 3480 * GB, total: 4000 * GB, percent: 87 },
-        { host: 'raspi', label: 'raspi · SD card', used: 38 * GB, total: 58 * GB, percent: 65 }
+        { host: 'tiny', label: 'tiny · /srv/media', used: 3480 * GB, total: 4000 * GB, percent: 87 }
       ],
       backup: { id: 'restic-backup', name: 'restic backup', host: 'tiny', level: 'ok', result: 'OK', detail: '+2.1 GB', lastRun: ago(7 * HOUR) }
     },
@@ -192,8 +190,7 @@ export function admin() {
       { id: 'smart-nvme0n1', name: 'SMART self-test · nvme0n1', host: 'tiny', lastRun: ago(4 * 86400000), level: 'ok', result: 'Passed', detail: 'wear 4% · 38 °C' },
       { id: 'smart-sda', name: 'SMART self-test · sda (media)', host: 'tiny', lastRun: ago(6 * HOUR), level: 'ok', result: 'Passed', detail: '0 reallocated · 34 °C' },
       { id: 'fsck', name: 'Filesystem check at boot', host: 'tiny', lastRun: ago(9 * 86400000), level: 'ok', result: 'Clean', detail: 'ext4 · 2 volumes' },
-      { id: 'kernel-disk-errors', name: 'Disk errors (kernel log)', host: 'raspi', lastRun: ago(5 * MIN), level: 'ok', result: 'None', detail: 'last 7 days' },
-      { id: 'throttling', name: 'Undervoltage / throttling', host: 'raspi', lastRun: ago(5 * MIN), level: 'ok', result: 'None', detail: 'since boot' },
+      { id: 'kernel-disk-errors', name: 'Disk errors (kernel log)', host: 'tiny', lastRun: ago(5 * MIN), level: 'ok', result: 'None', detail: 'last 7 days' },
       { id: 'restic-check', name: 'restic repository check', host: 'tiny', lastRun: ago(3 * 86400000), level: 'ok', result: 'OK', detail: '5% of data read' },
       { id: 'systemd-failed', name: 'Failed systemd units', host: 'tiny', lastRun: ago(MIN), level: 'ok', result: '0', detail: '' },
       { id: 'os-updates', name: 'OS updates', host: 'tiny', lastRun: ago(5 * HOUR), level: 'warn', result: 'Reboot needed', detail: 'kernel 6.8.0-49 installed' },

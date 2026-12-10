@@ -8,7 +8,7 @@
 #   RESTIC_CHECK_STATUS=/var/lib/restic/check.json  optional, same shape
 #   CERT_HOST=tiny.<tailnet>.ts.net           optional: check this HTTPS certificate
 #
-# Needs: bash, coreutils, jq, smartmontools (smartctl). Optional: vcgencmd (Pi).
+# Needs: bash, coreutils, jq, smartmontools (smartctl).
 set -uo pipefail
 
 OUT="${OUT:-/var/lib/home-dashboard/health.json}"
@@ -105,13 +105,6 @@ elif command -v apt-get >/dev/null; then
   sec=$(apt-get -s upgrade 2>/dev/null | grep '^Inst ' | grep -ci security || true)
   if [ "${sec:-0}" -gt 0 ]; then add_check os-updates "OS updates" warn "$sec security" "$pending pending"
   else add_check os-updates "OS updates" ok "Up to date" "${pending:-0} pending"; fi
-fi
-
-# ---- Raspberry Pi: undervoltage / throttling ---------------------------------
-if command -v vcgencmd >/dev/null; then
-  t=$(vcgencmd get_throttled | cut -d= -f2)
-  if [ "$t" = "0x0" ]; then add_check throttling "Undervoltage / throttling" ok "None" "since boot"
-  else add_check throttling "Undervoltage / throttling" warn "Flags $t" "since boot (see vcgencmd get_throttled)"; fi
 fi
 
 # ---- restic (written by the backup job) --------------------------------------
