@@ -81,6 +81,53 @@
   }
 }
 
+/* ── Minimal: plain and quiet, after Obsidian's default theme. Grey sidebar,
+   flat bordered cards, system sans, one purple accent. Light and dark. ── */
+.admin-root[data-theme="minimal"], .admin-root[data-theme="minimal-dark"] {
+  --radius: 8px;
+  --f-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Ubuntu, "IBM Plex Sans", sans-serif;
+  --f-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Ubuntu, "IBM Plex Sans", sans-serif;
+  --f-mono: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
+}
+.admin-root[data-theme="minimal"] {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --sunk: #f6f6f6;
+  --ink: #222222;
+  --muted: #5c5c5c;
+  --line: #e3e3e3;
+  --tone: #7c5cf0;          /* charts: validated on #ffffff */
+  --tone-strong: #f6f6f6;   /* sidebar */
+  --on-tone: #222222;
+  --side-muted: #6b6b6b;
+  --cta: #7c5cf0;
+  --cta-ink: #6a48e6;
+  --on-cta: #ffffff;
+  --ok: #2a7fa8;
+  --warn: #b8862a;
+  --bad: #c4413a;
+  color-scheme: light;
+}
+.admin-root[data-theme="minimal-dark"] {
+  --bg: #1e1e1e;
+  --panel: #242424;
+  --sunk: #2a2a2a;
+  --ink: #dadada;
+  --muted: #a3a3a3;
+  --line: #363636;
+  --tone: #9a7ef5;          /* charts: validated on #242424 */
+  --tone-strong: #262626;
+  --on-tone: #dadada;
+  --side-muted: #8f8f8f;
+  --cta: #a68af9;
+  --cta-ink: #a68af9;
+  --on-cta: #1e1e1e;
+  --ok: #3389b8;
+  --warn: #b5852a;
+  --bad: #d65561;
+  color-scheme: dark;
+}
+
 /* ── Terminal: Catppuccin Mocha, tiling-window look ── */
 .admin-root[data-theme="terminal"] {
   --bg: #11111b;            /* crust */
@@ -154,10 +201,14 @@
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 
 /* Theme picker: one swatch per theme, showing its tone and CTA */
-.themes { display: flex; gap: 6px; flex-wrap: wrap; }
-.themes button { width: 30px; height: 22px; padding: 0; border-radius: 4px; cursor: pointer; border: 1px solid color-mix(in oklab, var(--on-tone) 30%, transparent); background: linear-gradient(135deg, var(--a) 0 55%, var(--b) 55% 100%); position: relative; }
+.themes { display: grid; grid-template-columns: repeat(4, 34px); gap: 8px; }
+.themes button { width: 34px; height: 24px; padding: 0; border-radius: 5px; cursor: pointer; position: relative; overflow: hidden;
+  background: var(--sw-page); border: 1px solid color-mix(in oklab, var(--on-tone) 28%, transparent); }
+.themes .sw-side { position: absolute; inset: 0 auto 0 0; width: 9px; background: var(--sw-side); box-shadow: 1px 0 0 rgb(0 0 0 / .12); }
+.themes .sw-line { position: absolute; left: 13px; right: 6px; top: 6px; height: 3px; border-radius: 2px; background: var(--sw-ink); }
+.themes .sw-dot { position: absolute; right: 5px; bottom: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--sw-cta); }
+.themes button:hover { border-color: color-mix(in oklab, var(--on-tone) 60%, transparent); }
 .themes button[aria-pressed="true"] { outline: 2px solid var(--cta); outline-offset: 2px; }
-.themes button.auto { background: linear-gradient(135deg, #f4f2ec 0 50%, #121612 50% 100%); }
 
 /* Status dots */
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; display: inline-block; }
@@ -490,4 +541,18 @@ a.svc:hover { color: var(--cta-ink); }
 
 @media (prefers-reduced-motion: reduce) {
   .ring .ring-fg, .ticks i { transition: none; }
+}
+
+/* ── Minimal overrides (after Obsidian): a divider instead of a coloured sidebar,
+   accent-tinted current page, no serif, quieter headings ── */
+.admin-root[data-theme^="minimal"] .side { border-right: 1px solid var(--line); }
+.admin-root[data-theme^="minimal"] .nav.active { background: color-mix(in oklab, var(--cta) 14%, var(--tone-strong)); color: var(--ink); font-weight: 500; }
+.admin-root[data-theme^="minimal"] .nav.active::before { display: none; }
+.admin-root[data-theme^="minimal"] .nav:hover { background: color-mix(in oklab, var(--ink) 6%, var(--tone-strong)); }
+.admin-root[data-theme^="minimal"] h1, .admin-root[data-theme^="minimal"] h2 { font-weight: 600; letter-spacing: -0.015em; }
+.admin-root[data-theme^="minimal"] .brand b { font-weight: 600; }
+.admin-root[data-theme^="minimal"] .brand-mark { font-weight: 700; }
+.admin-root[data-theme^="minimal"] .card { box-shadow: none; }
+@media (max-width: 820px) {
+  .admin-root[data-theme^="minimal"] .side { border-right: 0; border-bottom: 1px solid var(--line); }
 }
