@@ -1,6 +1,7 @@
 import { byMachine } from '../groups.js';
 import { useTick } from '../api.js';
-import { ago, since, usedOf, duration, when, pct, n } from '../format.js';
+import { useState } from 'react';
+import { ago, since, usedOf, duration, when, pct, n, bytes } from '../format.js';
 import { Area, Chip, DayBars, Dot, Link, PowerChart, Ring, Spark, Ticks, Unavailable } from './parts.jsx';
 import { SunChart, sunVerdict, hm12 } from '../sun.jsx';
 
@@ -543,6 +544,92 @@ function Today({ today }) {
   );
 }
 
+// Drive health from each host agent's SMART read: healthy or fault, wear, hours, data written, how full
+function Drives({ drives }) {
+  if (!drives?.length) return null;
+  const flagged = drives.filter(d => d.level !== 'ok').length;
+  const hosts = [...new Set(drives.map(d => d.host))];
+  const hours = h => (h == null ? '—' : h >= 48 ? `${n(h)} h · ${n(Math.round(h / 24))} d` : `${h} h`);
+  // Decimal units, as drive labels and TBW ratings use them
+  const dec = v => (v == null ? '—' : v >= 1e12 ? `${(v / 1e12).toFixed(v >= 1e14 ? 0 : 2)} TB` : `${Math.round(v / 1e9)} GB`);
+  return (
+    <Area title="Drives" summary={`SMART, every 5 min · ${flagged ? `${flagged} to look at` : 'all healthy'}`}>
+      <article className="card">
+        <table className="checks drives">
+          <thead><tr><th>Drive</th><th>Health</th><th className="n">Temp</th><th className="n">Powered on</th><th className="n">Written</th><th className="n">Wear</th><th>Used</th></tr></thead>
+          {hosts.map(host => (
+            <tbody key={host}>
+              {hosts.length > 1 && <tr className="grp-host"><th colSpan={7}>{host}</th></tr>}
+              {drives.filter(d => d.host === host).map(d => (
+                <tr key={d.name} className={d.level === 'bad' ? 'down' : ''}>
+                  <td className="c-name"><b>{d.model || d.name}</b><small className="sub">{d.name}{d.capacity ? ` · ${dec(d.capacity).replace('.00', '')}` : ''}{hosts.length === 1 ? ` · ${host}` : ''}</small></td>
+                  <td className="c-res"><Chip level={d.level}>{d.result}{d.reallocated ? ` (${d.reallocated})` : ''}{d.mediaErrors ? ` · ${d.mediaErrors} media errors` : ''}</Chip></td>
+                  <td className="n c-temp">{d.temp != null ? `${d.temp} °C` : '—'}</td>
+                  <td className="n c-hours">{hours(d.powerOnHours)}</td>
+                  <td className="n c-tbw">{dec(d.written)}</td>
+                  <td className="n c-wear">{d.wear != null ? `${d.wear}%` : '—'}</td>
+                  <td className="c-used">
+                    {d.usage ? (
+                      <div className="disk">
+                        <div className="row"><span>{usedOf(d.usage.used, d.usage.total)}</span></div>
+                        <div className={`bar${d.usage.used / d.usage.total >= 0.95 ? ' bad' : d.usage.used / d.usage.total >= 0.85 ? ' warn' : ''}`}><span style={{ width: `${Math.min(100, (d.usage.used / d.usage.total) * 100)}%` }} /></div>
+                      </div>
+                    ) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </article>
+    </Area>
+  );
+}
+
+// Busiest containers per machine: CPU (share of the whole machine) and memory, top few
+function Busiest({ busiest }) {
+  const [by, setBy] = useState('cpu');
+  if (!busiest?.length) return null;
+  const SHOW = 6;
+  return (
+    <Area title="Busiest containers" summary="per machine · last minute">
+      <article className="card">
+        <div className="seg" role="group" aria-label="Sort by">
+          <button type="button" aria-pressed={by === 'cpu'} onClick={() => setBy('cpu')}>CPU</button>
+          <button type="button" aria-pressed={by === 'mem'} onClick={() => setBy('mem')}>Memory</button>
+        </div>
+        <div className="busiest-grid">
+          {busiest.map(m => {
+            const rows = m.containers ? [...m.containers].sort((a, b) => (b[by] ?? 0) - (a[by] ?? 0)).slice(0, SHOW) : [];
+            const top = Math.max(...rows.map(c => c[by] ?? 0), by === 'cpu' ? 1 : 1);
+            return (
+              <table className="checks busiest" key={m.host}>
+                <thead>
+                  <tr className="grp-host"><th colSpan={3}>{m.host}{m.running != null && <span className="sub"> · {m.running} running</span>}</th></tr>
+                  <tr><th>Container</th><th className="n">CPU</th><th className="n">Memory</th></tr>
+                </thead>
+                <tbody>
+                {m.error && <tr><td colSpan={3}><Unavailable what="Docker stats" error={m.error} /></td></tr>}
+                {rows.map(c => (
+                  <tr key={c.name}>
+                    <td className="c-svc">
+                      {c.serviceId ? <Link to={`/s/${c.serviceId}`}>{c.name}</Link> : c.name}
+                      <div className="mini-bar"><span style={{ width: `${Math.max(2, ((c[by] ?? 0) / top) * 100)}%` }} /></div>
+                    </td>
+                    <td className="n c-cpu">{c.cpu.toFixed(1)}%</td>
+                    <td className="n c-mem">{c.mem != null ? <>{bytes(c.mem)}{m.ramTotal ? <small> · {Math.round((c.mem / m.ramTotal) * 100)}%</small> : null}</> : '—'}</td>
+                  </tr>
+                ))}
+                </tbody>
+              </table>
+            );
+          })}
+        </div>
+      </article>
+    </Area>
+  );
+}
+
 export default function Overview({ poll }) {
   useTick(5000);
   const { data, error, updatedAt } = poll;
@@ -570,6 +657,9 @@ export default function Overview({ poll }) {
       <Area title="Servers" summary={`${hostsUp} of ${data.hosts.length} online`}>
         <div className="grid3">{data.hosts.map(h => <HostCard key={h.name} h={h} />)}</div>
       </Area>
+
+      <Drives drives={data.drives} />
+      <Busiest busiest={data.busiest} />
 
       <div className="grid2">
         <Network net={data.network} />

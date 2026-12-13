@@ -6,6 +6,8 @@ It runs on any Linux host with Docker (currently `tiny`) and is reached over Tai
 - **Overview** (`/`, admin login). This page is fixed. From top to bottom:
   - What's wrong.
   - Servers.
+  - Drives: SMART health, temperature, hours powered on, data written, wear and how full (from the host agent).
+  - Busiest containers per machine, by CPU or memory (Docker stats, read every minute).
   - Network and storage.
   - System health (SMART, filesystems, backups, OS updates).
   - Repos (anything not pushed to GitHub).

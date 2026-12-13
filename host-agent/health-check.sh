@@ -17,6 +17,7 @@ mkdir -p "$(dirname "$OUT")"
 TMP="$(mktemp "${OUT}.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT
 checks='[]'
+drives='[]'
 
 add_check() { # id name level result detail lastRun
   checks="$(jq -c --arg id "$1" --arg name "$2" --arg level "$3" --arg result "$4" --arg detail "$5" --arg lastRun "${6:-$NOW}" \
@@ -57,7 +58,7 @@ disks=$(df -B1 --output=source,fstype,size,used,target \
 if command -v smartctl >/dev/null; then
   for dev in $(smartctl --scan | awk '{print $1}'); do
     name=$(basename "$dev")
-    j=$(smartctl -j -H -A -l selftest "$dev" 2>/dev/null) || true
+    j=$(smartctl -j -i -H -A -l selftest "$dev" 2>/dev/null) || true
     [ -z "$j" ] && continue
     passed=$(jq -r '.smart_status.passed // empty' <<<"$j")
     t=$(jq -r '.temperature.current // empty' <<<"$j")
@@ -76,6 +77,31 @@ if command -v smartctl >/dev/null; then
     elif [ "$passed" = "false" ]; then level=bad; result=Failing
     else level=unknown; result="No SMART data"; fi
     add_check "smart-$name" "SMART health · $name" "$level" "$result" "$detail"
+
+    # The drive itself, for the Drives table: identity, hours, data written, usage.
+    # NVMe counts data in units of 512,000 bytes; ATA attribute 241 counts 512-byte LBAs.
+    blk=$name; [[ "$blk" =~ ^nvme[0-9]+$ ]] && blk="${blk}n1"
+    usage=$(lsblk -J -b -o FSUSED,FSSIZE "/dev/$blk" 2>/dev/null \
+      | jq -c '[.blockdevices[] | .. | objects | select(.fssize != null and .fsused != null)
+               | {u: (.fsused | tonumber), t: (.fssize | tonumber)}]
+               | if length == 0 then null else {used: (map(.u) | add), total: (map(.t) | add)} end' 2>/dev/null)
+    drives=$(jq -c --arg name "$name" --arg level "$level" --arg result "$result" --argjson usage "${usage:-null}" \
+      '. as $d | input | . + [{
+         name: $name,
+         model: ($d.model_name // $d.model_family // null),
+         type: ($d.device.type // null),
+         capacity: ($d.user_capacity.bytes // $d.nvme_total_capacity // null),
+         level: $level, result: $result,
+         temp: ($d.temperature.current // null),
+         powerOnHours: ($d.power_on_time.hours // null),
+         written: (if $d.nvme_smart_health_information_log.data_units_written != null
+                   then $d.nvme_smart_health_information_log.data_units_written * 512000
+                   else ([$d.ata_smart_attributes.table[]? | select(.id == 241) | .raw.value][0] // null) | if . == null then null else . * 512 end end),
+         wear: ($d.nvme_smart_health_information_log.percentage_used // null),
+         mediaErrors: ($d.nvme_smart_health_information_log.media_errors // null),
+         reallocated: ([$d.ata_smart_attributes.table[]? | select(.id == 5) | .raw.value][0] // null),
+         usage: $usage
+       }]' <<<"$j"$'\n'"$drives")
   done
 fi
 
@@ -137,9 +163,9 @@ fi
 jq -n --arg host "$(hostname)" --arg at "$NOW" \
   --argjson cpu "$cpu" --argjson memUsed "$((mem_total - mem_avail))" --argjson memTotal "$mem_total" \
   --argjson temp "$temp" --argjson uptime "$uptime_s" --argjson hist "$cpu_history" \
-  --argjson disks "$disks" --argjson checks "$checks" \
+  --argjson disks "$disks" --argjson drives "$drives" --argjson checks "$checks" \
   '{host:$host, generatedAt:$at,
     stats:{cpu:$cpu, ram:{used:$memUsed,total:$memTotal}, temp:$temp, uptime:$uptime, cpuHistory:$hist},
-    disks:$disks, checks:$checks}' > "$TMP"
+    disks:$disks, drives:$drives, checks:$checks}' > "$TMP"
 chmod 644 "$TMP"
 mv "$TMP" "$OUT"

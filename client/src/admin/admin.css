@@ -344,6 +344,23 @@ a.svc:hover { color: var(--cta-ink); }
 .checks tr.grp-host th { padding: 18px 0 4px; font: 600 13px var(--f-mono); letter-spacing: .04em; text-transform: none; color: var(--ink); }
 .checks tbody:first-of-type tr.grp-host th { padding-top: 4px; }
 .checks tr.grp-cat th { padding: 8px 0 2px; font-size: 11px; color: var(--muted); }
+
+/* Drives and busiest containers */
+.checks.drives .c-name b { font-weight: 500; display: block; }
+.checks .sub { display: block; color: var(--muted); font: 12px var(--f-mono); }
+.checks tr.grp-host .sub { display: inline; font: inherit; color: var(--muted); font-weight: 400; }
+.checks.drives .c-used { width: 26%; min-width: 120px; }
+.checks.drives .c-used .disk .row span { font-family: var(--f-mono); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.checks.busiest .c-svc a { color: var(--cta-ink); }
+.checks.busiest .c-mem small { color: var(--muted); }
+.busiest-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 10px 32px; }
+.checks.busiest thead tr:not(.grp-host) th { padding-top: 6px; }
+.mini-bar { height: 3px; margin-top: 5px; border-radius: 2px; background: var(--sunk); overflow: hidden; }
+.mini-bar > span { display: block; height: 100%; background: var(--tone); border-radius: 2px; }
+.seg { display: inline-flex; align-self: flex-end; border: var(--border) solid var(--line); border-radius: var(--radius); overflow: hidden; margin-bottom: -6px; }
+.seg button { font: 12px var(--f-body); color: var(--muted); background: none; border: 0; padding: 3px 10px; cursor: pointer; }
+.seg button + button { border-left: var(--border) solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--sunk); color: var(--ink); font-weight: 600; }
 .tag { font: 12px var(--f-mono); color: var(--muted); white-space: nowrap; }
 
 /* Gatus history: 48 half-hour slots */
@@ -526,6 +543,16 @@ a.svc:hover { color: var(--cta-ink); }
   .checks.apps .c-ticks { grid-area: ticks; width: auto; }
   .checks.apps .c-up { grid-area: up; }
   .checks.apps .c-resp { grid-area: resp; }
+  .checks.drives tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name res" "temp hours" "tbw wear" "used used"; }
+  .checks.drives tr.grp-host { display: block; border-top: 0; padding: 0; }
+  .checks.busiest thead { display: block; } .checks.busiest thead tr:not(.grp-host) { display: none; } .checks.busiest tr.grp-host { display: block; border-top: 0; padding: 0; }
+  .checks.drives .c-name { grid-area: name; } .checks.drives .c-res { grid-area: res; justify-self: end; }
+  .checks.drives .c-temp { grid-area: temp; text-align: left; } .checks.drives .c-hours { grid-area: hours; }
+  .checks.drives .c-tbw { grid-area: tbw; text-align: left; } .checks.drives .c-wear { grid-area: wear; }
+  .checks.drives .c-temp::before { content: "Temp "; } .checks.drives .c-hours::before { content: "On "; }
+  .checks.drives .c-tbw::before { content: "Written "; } .checks.drives .c-wear::before { content: "Wear "; }
+  .checks.drives .c-used { grid-area: used; width: auto; }
+  .checks.busiest tr { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
   .checks.health tr { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "name name res" "host time det"; }
   .checks.health .c-name { grid-area: name; font-weight: 500; }
   .checks.health .c-res { grid-area: res; justify-self: end; }

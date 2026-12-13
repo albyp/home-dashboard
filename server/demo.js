@@ -183,6 +183,21 @@ export function admin() {
       ],
       backup: { id: 'restic-backup', name: 'restic backup', host: 'tiny', level: 'ok', result: 'OK', detail: '+2.1 GB', lastRun: ago(7 * HOUR) }
     },
+    drives: [
+      { host: 'tiny', name: 'nvme0', model: 'SAMSUNG MZVLB256HAHQ-000L7', type: 'nvme', capacity: 256 * 1e9, level: 'ok', result: 'Passed', temp: 42, powerOnHours: 1288, written: 2.11e12, wear: 0, mediaErrors: 0, reallocated: null, usage: { used: 55.8e9, total: 237.9e9 } },
+      { host: 'tiny', name: 'sda', model: 'WDC WD40EFPX-68C6CN0', type: 'sat', capacity: 4e12, level: 'warn', result: 'Reallocated sectors', temp: 34, powerOnHours: 21944, written: 61.3e12, wear: null, mediaErrors: null, reallocated: 8, usage: { used: 3.48e12, total: 4e12 } }
+    ],
+    busiest: [
+      { host: 'tiny', ramTotal: 16 * GB, running: 11, containers: [
+        { name: 'homeassistant', cpu: 2.4, mem: 612e6, serviceId: 'home-assistant' },
+        { name: 'open-webui', cpu: 1.1, mem: 1.21e9, serviceId: 'llm' },
+        { name: 'betbot-engine', cpu: 0.9, mem: 388e6, serviceId: null },
+        { name: 'adguard', cpu: 0.4, mem: 96e6, serviceId: 'adguard-home' },
+        { name: 'gatus', cpu: 0.2, mem: 46e6, serviceId: 'gatus' },
+        { name: 'betbot-recorder', cpu: 0.2, mem: 210e6, serviceId: null },
+        { name: 'home-dashboard', cpu: 0.1, mem: 88e6, serviceId: null }
+      ] }
+    ],
     health: [
       { id: 'smart-nvme0n1', name: 'SMART self-test · nvme0n1', host: 'tiny', lastRun: ago(4 * 86400000), level: 'ok', result: 'Passed', detail: 'wear 4% · 38 °C' },
       { id: 'smart-sda', name: 'SMART self-test · sda (media)', host: 'tiny', lastRun: ago(6 * HOUR), level: 'ok', result: 'Passed', detail: '0 reallocated · 34 °C' },

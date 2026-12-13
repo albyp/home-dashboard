@@ -2,7 +2,7 @@ import { loadConfig, allServices } from '../config.js';
 import { getGatus, findCheck } from '../sources/gatus.js';
 import { getAgent } from '../sources/agent.js';
 import { getLocalStats } from '../sources/system.js';
-import { getContainers } from '../sources/docker.js';
+import { getContainers, getContainerStats } from '../sources/docker.js';
 import { getTailscale } from '../sources/tailscale.js';
 import { getSyncthing } from '../sources/syncthing.js';
 import { getRepos } from '../sources/repos.js';
@@ -176,6 +176,25 @@ export async function adminSnapshot() {
     return { id: svc.id, category: svc.category, type: svc.type, name: svc.name, host: svc.host, url: svc.url, status, check };
   });
 
+  // Busiest containers per machine (skips a machine that is asleep), and each drive's SMART summary
+  const usage = await Promise.all(config.hosts.map(h => {
+    const tile = hosts.find(x => x.name === h.name);
+    return tile?.online === false ? null : getContainerStats(h);
+  }));
+  const busiest = config.hosts.map((h, i) => {
+    const u = usage[i];
+    if (!u) return null;
+    if (!ok(u)) return { host: h.name, error: u.error };
+    const tile = hosts.find(x => x.name === h.name);
+    return {
+      host: h.name,
+      ramTotal: tile?.ram?.total ?? null,
+      running: u.length,
+      containers: u.map(c => ({ ...c, serviceId: allServices(config).find(s => s.container === c.name && s.host === h.name)?.id || null }))
+    };
+  }).filter(Boolean);
+  const drives = hosts.flatMap(h => ok(h.agent) ? (h.agent.drives || []).map(dr => ({ ...dr, host: h.name })) : []);
+
   const disks = hosts.flatMap(h => ok(h.agent) ? (h.agent.disks || []).map(dk => ({
     host: h.name,
     label: `${h.name} · ${dk.label || dk.mount}`,
@@ -201,6 +220,8 @@ export async function adminSnapshot() {
       vpn: vpnInfo
     },
     storage: { disks, backup: backupCheck || null },
+    drives,
+    busiest,
     health,
     repos,
     syncthing,
