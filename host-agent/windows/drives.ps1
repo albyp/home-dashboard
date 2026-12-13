@@ -31,7 +31,7 @@ function Get-Level($passed, $realloc, $wear, $mediaErrors) {
 }
 
 $physical = @(Get-PhysicalDisk)
-$smartctl = @("$env:ProgramFiles\smartmontools\bin\smartctl.exe", (Get-Command smartctl.exe).Source) |
+$smartctl = @("$env:ProgramFiles\smartmontools\bin\smartctl.exe", (Get-Command smartctl.exe -ErrorAction Ignore).Source) |
   Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 $drives = @()
 
@@ -105,7 +105,9 @@ $volumes = @(Get-Volume | Where-Object { $_.DriveLetter -and $_.Size -gt 0 -and 
 $gpu = $null
 $util = (Get-Counter '\GPU Engine(*engtype_3D)\Utilization Percentage').CounterSamples | Measure-Object -Property CookedValue -Sum
 $vram = (Get-Counter '\GPU Adapter Memory(*)\Dedicated Usage').CounterSamples | Measure-Object -Property CookedValue -Sum
-$card = Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual' } | Select-Object -First 1
+# Prefer a dedicated card over integrated graphics; skip virtual adapters (Parsec, Meta, RDP)
+$card = Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta' } |
+  Sort-Object { if ($_.Name -match 'NVIDIA|Radeon|AMD|Arc') { 0 } else { 1 } } | Select-Object -First 1
 if ($util.Count -or $card) {
   $gpu = [ordered]@{
     name = $card.Name
