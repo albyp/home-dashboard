@@ -7,8 +7,14 @@
 #   RESTIC_STATUS=/var/lib/restic/last.json   optional: {"ok":true,"at":"...","added":"2.1 GB"}
 #   RESTIC_CHECK_STATUS=/var/lib/restic/check.json  optional, same shape
 #   CERT_HOST=tiny.<tailnet>.ts.net           optional: check this HTTPS certificate
+#   CONTAINERS=1                              add CPU and memory per running container
+#                                             (on by default in WSL, where the dashboard
+#                                             has no Docker access of its own)
+#   WINDOWS_DRIVES=/mnt/c/ProgramData/home-dashboard/drives.json
+#                                             WSL only: drive health written on the Windows
+#                                             side by host-agent/windows/drives.ps1
 #
-# Needs: bash, coreutils, jq, smartmontools (smartctl).
+# Needs: bash, coreutils, jq, smartmontools (smartctl; not used in WSL).
 set -uo pipefail
 
 OUT="${OUT:-/var/lib/home-dashboard/health.json}"
@@ -18,6 +24,9 @@ TMP="$(mktemp "${OUT}.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT
 checks='[]'
 drives='[]'
+containers=null
+# WSL sees only virtual disks; the real drives are read on the Windows side
+IS_WSL=0; grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=1
 
 add_check() { # id name level result detail lastRun
   checks="$(jq -c --arg id "$1" --arg name "$2" --arg level "$3" --arg result "$4" --arg detail "$5" --arg lastRun "${6:-$NOW}" \
@@ -55,7 +64,7 @@ disks=$(df -B1 --output=source,fstype,size,used,target \
       | map(. + {label: (if .mount == "/" then "root" else .mount end)})')
 
 # ---- SMART (needs root) -------------------------------------------------------
-if command -v smartctl >/dev/null; then
+if [ "$IS_WSL" = 0 ] && command -v smartctl >/dev/null; then
   for dev in $(smartctl --scan | awk '{print $1}'); do
     name=$(basename "$dev")
     j=$(smartctl -j -i -H -A -l selftest "$dev" 2>/dev/null) || true
@@ -103,6 +112,38 @@ if command -v smartctl >/dev/null; then
          usage: $usage
        }]' <<<"$j"$'\n'"$drives")
   done
+fi
+
+# ---- Windows drives (WSL): written by host-agent/windows/drives.ps1 as SYSTEM -----
+WIN_DRIVES="${WINDOWS_DRIVES:-/mnt/c/ProgramData/home-dashboard/drives.json}"
+if [ "$IS_WSL" = 1 ] && [ -r "$WIN_DRIVES" ]; then
+  # Ignore a file older than 30 minutes (the Windows task stopped)
+  if [ $(( $(date +%s) - $(stat -c %Y "$WIN_DRIVES") )) -le 1800 ]; then
+    win=$(tr -d '\r' < "$WIN_DRIVES" | sed '1s/^\xEF\xBB\xBF//' | jq -c 'if type == "array" then . else [.] end' 2>/dev/null) || win=""
+    [ -n "$win" ] && drives=$(jq -c --argjson w "$win" '. + $w' <<<"$drives")
+    for row in $(jq -c '.[] | {name, level, result, temp}' <<<"${win:-[]}"); do
+      add_check "smart-$(jq -r .name <<<"$row")" "SMART health · $(jq -r .name <<<"$row")" "$(jq -r .level <<<"$row")" "$(jq -r .result <<<"$row")" \
+        "$(jq -r 'if .temp then "\(.temp) °C" else "" end' <<<"$row")"
+    done
+  else
+    add_check smart-windows "SMART health (Windows)" warn "Stale" "drives.json not updated for 30 min: check the scheduled task"
+  fi
+fi
+
+# ---- Containers: CPU and memory (WSL by default, or CONTAINERS=1) -------------
+# docker stats reports CPU per core (100% = one core); divide by the core count so it
+# reads as a share of the whole machine, like the dashboard's other CPU figures.
+if [ "${CONTAINERS:-$IS_WSL}" = 1 ] && command -v docker >/dev/null; then
+  hidden=$(docker ps -q --no-trunc --filter label=dashboard.hide=true 2>/dev/null | jq -Rsc 'split("\n") | map(select(length > 0))')
+  containers=$(docker stats --no-stream --no-trunc --format '{{json .}}' 2>/dev/null \
+    | jq -sc --argjson cores "$(nproc)" --argjson hidden "${hidden:-[]}" '
+        def size: capture("(?<n>[0-9.]+)\\s*(?<u>[A-Za-z]*)") as $m
+          | ($m.n | tonumber) * ({"B":1,"kB":1e3,"KB":1e3,"KiB":1024,"MB":1e6,"MiB":1048576,"GB":1e9,"GiB":1073741824,"TB":1e12,"TiB":1099511627776}[$m.u] // 1);
+        map(select(.ID as $id | $hidden | index($id) | not))
+        | map({name: .Name, cpu: (((.CPUPerc | rtrimstr("%") | tonumber) / $cores * 10 | round) / 10),
+               mem: ((.MemUsage | split(" / ")[0]) | size | round)})
+        | sort_by(-.cpu)') || containers=null
+  [ -z "$containers" ] && containers=null
 fi
 
 # ---- Kernel log: disk and filesystem errors in the last 7 days -----------------
@@ -163,9 +204,9 @@ fi
 jq -n --arg host "$(hostname)" --arg at "$NOW" \
   --argjson cpu "$cpu" --argjson memUsed "$((mem_total - mem_avail))" --argjson memTotal "$mem_total" \
   --argjson temp "$temp" --argjson uptime "$uptime_s" --argjson hist "$cpu_history" \
-  --argjson disks "$disks" --argjson drives "$drives" --argjson checks "$checks" \
+  --argjson disks "$disks" --argjson drives "$drives" --argjson containers "$containers" --argjson checks "$checks" \
   '{host:$host, generatedAt:$at,
     stats:{cpu:$cpu, ram:{used:$memUsed,total:$memTotal}, temp:$temp, uptime:$uptime, cpuHistory:$hist},
-    disks:$disks, drives:$drives, checks:$checks}' > "$TMP"
+    disks:$disks, drives:$drives, containers:$containers, checks:$checks}' > "$TMP"
 chmod 644 "$TMP"
 mv "$TMP" "$OUT"

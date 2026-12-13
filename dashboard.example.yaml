@@ -30,6 +30,9 @@ hosts:
   - name: rocky
     model: WSL2 on the desktop PC
     tailscale: rocky-1
+    # WSL host: `sudo ./host-agent/install.sh --serve` inside WSL, and
+    # host-agent/windows/install.ps1 on Windows for drive health
+    agent: https://rocky-1.${TAILNET}:8443/health.json
     sleeps: true
     checks: [Rocky Ollama]
 

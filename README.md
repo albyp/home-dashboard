@@ -7,7 +7,7 @@ It runs on any Linux host with Docker (currently `tiny`) and is reached over Tai
   - What's wrong.
   - Servers.
   - Drives: SMART health, temperature, hours powered on, data written, wear and how full (from the host agent).
-  - Busiest containers per machine, by CPU or memory (Docker stats, read every minute).
+  - Busiest containers per machine, by CPU or memory (Docker stats through the proxy every minute, or from the host agent every 5 minutes on WSL hosts).
   - Network and storage.
   - System health (SMART, filesystems, backups, OS updates).
   - Repos (anything not pushed to GitHub).
@@ -55,11 +55,15 @@ Old `http://<host>:3001/...` links: `sudo tailscale serve --bg --http=3001 http:
 
 ### Other hosts
 
-- **Host agent:** install it on every host (`sudo ./host-agent/install.sh`). For a host other than the one running the dashboard, publish its file to the tailnet and point `agent:` in `dashboard.yaml` at that URL:
+- **Host agent:** install it on every host. For a host other than the one running the dashboard, add `--serve`: it publishes the agent's folder to the tailnet (`tailscale serve`, HTTPS on 8443). Then point `agent:` in `dashboard.yaml` at `https://<host>.<tailnet>:8443/health.json`.
   ```bash
-  sudo tailscale serve --bg --https=8443 /var/lib/home-dashboard/health.json
+  sudo ./host-agent/install.sh --serve
   ```
-- **Docker:** run a read-only socket proxy on that host and set `docker:` for it. Only expose the proxy on the tailnet. Add a tailnet grant so that only the dashboard host can reach it.
+- **WSL hosts** (rocky): WSL only sees virtual disks and the dashboard has no Docker access there, so the agent does both:
+  1. Windows, in an elevated PowerShell (optional first: `winget install --id smartmontools.smartmontools -e` for full SMART data including data written):
+     `powershell -ExecutionPolicy Bypass -File host-agent\windows\install.ps1`. A SYSTEM task writes `C:\ProgramData\home-dashboard\drives.json` every 5 minutes.
+  2. Inside WSL (systemd on): `sudo ./host-agent/install.sh --serve`. The agent merges the Windows drives and adds CPU and memory per container (`docker stats`).
+- **Docker on another host:** don't expose a socket proxy on the tailnet. It would also serve `docker inspect`, which shows every container's environment, secrets included. Use the host agent's container list instead (on by default in WSL; `CONTAINERS=1` elsewhere).
 - **Machines that are often off** (rocky): set `sleeps: true`. While it is offline, its tile says so, its services show as off (grey), and Syncthing folders shared with it read "up to date · rocky asleep". None of it is raised as a problem.
 
 ### Gatus

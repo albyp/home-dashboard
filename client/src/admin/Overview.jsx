@@ -592,7 +592,7 @@ function Busiest({ busiest }) {
   if (!busiest?.length) return null;
   const SHOW = 6;
   return (
-    <Area title="Busiest containers" summary="per machine · last minute">
+    <Area title="Busiest containers" summary="per machine, by CPU share of the whole machine">
       <article className="card">
         <div className="seg" role="group" aria-label="Sort by">
           <button type="button" aria-pressed={by === 'cpu'} onClick={() => setBy('cpu')}>CPU</button>
@@ -605,7 +605,7 @@ function Busiest({ busiest }) {
             return (
               <table className="checks busiest" key={m.host}>
                 <thead>
-                  <tr className="grp-host"><th colSpan={3}>{m.host}{m.running != null && <span className="sub"> · {m.running} running</span>}</th></tr>
+                  <tr className="grp-host"><th colSpan={3}>{m.host}{m.running != null && <span className="sub"> · {m.running} running{m.at ? ` · sampled ${ago(m.at)}` : ''}</span>}</th></tr>
                   <tr><th>Container</th><th className="n">CPU</th><th className="n">Memory</th></tr>
                 </thead>
                 <tbody>

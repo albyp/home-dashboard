@@ -22,13 +22,15 @@ const RANK = { bad: 3, warn: 2, unknown: 1, ok: 0 };
 
 async function hostTile(config, host, ts) {
   const isLocal = host.name === config.host;
+  const node = ts?.nodes?.find(n => n.name === (host.tailscale || host.name).toLowerCase());
+  // A remote agent on a machine Tailscale reports offline would only time out: skip it
+  const remoteAsleep = /^https?:\/\//.test(host.agent || '') && node && !node.online;
   const [agent, local, containers, power] = await Promise.all([
-    getAgent(host),
+    remoteAsleep ? null : getAgent(host),
     isLocal ? getLocalStats() : null,
     getContainers(host),
     plugPower(config, host)
   ]);
-  const node = ts?.nodes?.find(n => n.name === (host.tailscale || host.name).toLowerCase());
   const agentFresh = ok(agent) && agent.ageMinutes <= 15;
   // true / false, or null when nothing can tell us (no agent, Tailscale or Docker)
   let online = null;
@@ -88,6 +90,7 @@ function problems(config, d) {
     if (h.online === false && !h.sleeps) add('bad', `${h.name} is offline`, 'not answering', h.lastSeen);
     if (h.online === null) add('warn', `No data from ${h.name}`, 'its host agent, Tailscale and Docker are not reachable', null);
     const agent = h.agent;
+    if (agent?.error && h.online) add('warn', `No health report from ${h.name}`, `host agent not reachable: ${agent.error}`, null);
     if (ok(agent) && agent.ageMinutes > 30 && h.online) add('warn', `${h.name} health report is stale`, `last report ${agent.ageMinutes} min ago`, agent.generatedAt);
     // Its smart plug: the plug itself stays powered while the machine sleeps, so it should always report
     const p = h.power;
@@ -177,9 +180,14 @@ export async function adminSnapshot() {
   });
 
   // Busiest containers per machine (skips a machine that is asleep), and each drive's SMART summary
-  const usage = await Promise.all(config.hosts.map(h => {
+  // From the Docker proxy when the dashboard has one for that machine, else from its
+  // host agent (WSL hosts), which samples every 5 minutes.
+  const usage = await Promise.all(config.hosts.map(async h => {
     const tile = hosts.find(x => x.name === h.name);
-    return tile?.online === false ? null : getContainerStats(h);
+    if (tile?.online === false) return null;
+    if (h.docker) return getContainerStats(h);
+    const a = tile?.agent;
+    return ok(a) && a.ageMinutes <= 15 && Array.isArray(a.containers) ? Object.assign([...a.containers], { at: a.generatedAt }) : null;
   }));
   const busiest = config.hosts.map((h, i) => {
     const u = usage[i];
@@ -190,6 +198,7 @@ export async function adminSnapshot() {
       host: h.name,
       ramTotal: tile?.ram?.total ?? null,
       running: u.length,
+      at: u.at || null,
       containers: u.map(c => ({ ...c, serviceId: allServices(config).find(s => s.container === c.name && s.host === h.name)?.id || null }))
     };
   }).filter(Boolean);
