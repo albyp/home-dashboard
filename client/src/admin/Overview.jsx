@@ -605,7 +605,7 @@ function Busiest({ busiest }) {
             return (
               <table className="checks busiest" key={m.host}>
                 <thead>
-                  <tr className="grp-host"><th colSpan={3}>{m.host}{m.running != null && <span className="sub"> · {m.running} running{m.at ? ` · sampled ${ago(m.at)}` : ''}</span>}</th></tr>
+                  <tr className="grp-host"><th colSpan={3}>{m.host}{m.running != null && <span className="sub"> · {m.running} running{m.sampledAt ? ` · sampled ${ago(m.sampledAt)}` : ''}</span>}</th></tr>
                   <tr><th>Container</th><th className="n">CPU</th><th className="n">Memory</th></tr>
                 </thead>
                 <tbody>

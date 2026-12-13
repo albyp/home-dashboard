@@ -17,6 +17,14 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit
 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 Register-ScheduledTask -TaskName 'home-dashboard drives' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
 
+# The first run can take a while (smartctl reads every drive): wait up to 90 s
+$started = Get-Date
 Start-ScheduledTask -TaskName 'home-dashboard drives'
-Start-Sleep -Seconds 8
-Get-Content (Join-Path $dir 'drives.json')
+$file = Join-Path $dir 'drives.json'
+do { Start-Sleep -Seconds 3 } until (((Test-Path $file) -and (Get-Item $file).LastWriteTime -ge $started) -or ((Get-Date) - $started).TotalSeconds -gt 90)
+if ((Test-Path $file) -and (Get-Item $file).LastWriteTime -ge $started) {
+  Get-Content $file
+} else {
+  $info = Get-ScheduledTaskInfo -TaskName 'home-dashboard drives'
+  Write-Warning "No drives.json after 90 s. Task result: $($info.LastTaskResult). See $dir\drives.log"
+}

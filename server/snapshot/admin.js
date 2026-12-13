@@ -187,7 +187,7 @@ export async function adminSnapshot() {
     if (tile?.online === false) return null;
     if (h.docker) return getContainerStats(h);
     const a = tile?.agent;
-    return ok(a) && a.ageMinutes <= 15 && Array.isArray(a.containers) ? Object.assign([...a.containers], { at: a.generatedAt }) : null;
+    return ok(a) && a.ageMinutes <= 15 && Array.isArray(a.containers) ? Object.assign([...a.containers], { sampledAt: a.generatedAt }) : null;
   }));
   const busiest = config.hosts.map((h, i) => {
     const u = usage[i];
@@ -198,7 +198,7 @@ export async function adminSnapshot() {
       host: h.name,
       ramTotal: tile?.ram?.total ?? null,
       running: u.length,
-      at: u.at || null,
+      sampledAt: u.sampledAt || null,
       containers: u.map(c => ({ ...c, serviceId: allServices(config).find(s => s.container === c.name && s.host === h.name)?.id || null }))
     };
   }).filter(Boolean);

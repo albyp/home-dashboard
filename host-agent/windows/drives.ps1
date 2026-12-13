@@ -43,7 +43,15 @@ if ($smartctl) {
     $realloc = ($ata | Where-Object { $_.id -eq 5 } | Select-Object -First 1).raw.value
     $lbas = ($ata | Where-Object { $_.id -eq 241 } | Select-Object -First 1).raw.value
     $written = if ($nv -and $nv.data_units_written -ne $null) { [double]$nv.data_units_written * 512000 } elseif ($lbas) { [double]$lbas * 512 } else { $null }
+    # Match smartctl's drive to a Windows disk number: by serial first; Windows formats
+    # some serials differently (NVMe), so then by smartctl's naming, where /dev/sda is
+    # PhysicalDrive0, /dev/sdb PhysicalDrive1 and so on, if the size agrees.
     $pd = $physical | Where-Object { $_.SerialNumber -and $j.serial_number -and $_.SerialNumber.Trim() -eq $j.serial_number.Trim() } | Select-Object -First 1
+    if (-not $pd -and $dev.name -match '^/dev/sd([a-z])$') {
+      $num = [int][char]$Matches[1] - [int][char]'a'
+      $cap = [double]$j.user_capacity.bytes
+      $pd = $physical | Where-Object { [int]$_.DeviceId -eq $num -and (-not $cap -or [math]::Abs([double]$_.Size - $cap) -le $cap * 0.01) } | Select-Object -First 1
+    }
     $level = Get-Level $j.smart_status.passed $realloc $nv.percentage_used $nv.media_errors
     $drives += [ordered]@{
       name = if ($pd) { "disk$($pd.DeviceId)" } else { ($dev.name -replace '^/dev/', '') }
@@ -83,6 +91,10 @@ if (-not $drives.Count) {
     }
   }
 }
+
+# Errors are not shown (the task runs hidden): keep the last run's in drives.log
+$Error | Select-Object -First 20 | ForEach-Object { "$($_.ToString()) @ line $($_.InvocationInfo.ScriptLineNumber)" } |
+  Set-Content -Path (Join-Path $dir 'drives.log') -Encoding UTF8
 
 # Write atomically, UTF-8 without a BOM
 $json = ConvertTo-Json -InputObject @($drives) -Depth 4
