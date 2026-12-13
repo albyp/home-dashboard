@@ -1,7 +1,9 @@
 # home-dashboard: drive health on Windows, for a machine whose host agent runs in WSL
 # (WSL only sees virtual disks). Runs as SYSTEM from a scheduled task every 5 minutes
-# (see install.ps1) and writes one JSON file that the WSL agent merges in:
-#   C:\ProgramData\home-dashboard\drives.json
+# (see install.ps1) and writes two JSON files that the WSL agent merges in:
+#   C:\ProgramData\home-dashboard\drives.json   physical drives and their health
+#   C:\ProgramData\home-dashboard\host.json     the PC's own CPU and RAM (WSL only gets
+#                                               part of the RAM), drive letters, GPU
 # Reads only. Uses smartctl when smartmontools is installed (full data, including
 # data written); otherwise Windows' own reliability counters (no data written).
 # Windows PowerShell 5.1 compatible.
@@ -91,6 +93,37 @@ if (-not $drives.Count) {
     }
   }
 }
+
+# ---- The PC itself: CPU, RAM, drive letters, GPU -------------------------------
+$os = Get-CimInstance Win32_OperatingSystem
+$cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
+$volumes = @(Get-Volume | Where-Object { $_.DriveLetter -and $_.Size -gt 0 -and $_.DriveType -eq 'Fixed' } |
+  Sort-Object DriveLetter | ForEach-Object {
+    [ordered]@{ letter = "$($_.DriveLetter):"; name = $_.FileSystemLabel; used = [int64]($_.Size - $_.SizeRemaining); total = [int64]$_.Size }
+  })
+# GPU from Windows' own counters (any vendor). The WSL agent prefers nvidia-smi when it has it.
+$gpu = $null
+$util = (Get-Counter '\GPU Engine(*engtype_3D)\Utilization Percentage').CounterSamples | Measure-Object -Property CookedValue -Sum
+$vram = (Get-Counter '\GPU Adapter Memory(*)\Dedicated Usage').CounterSamples | Measure-Object -Property CookedValue -Sum
+$card = Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual' } | Select-Object -First 1
+if ($util.Count -or $card) {
+  $gpu = [ordered]@{
+    name = $card.Name
+    util = if ($util.Count) { [math]::Min(100, [math]::Round($util.Sum)) } else { $null }
+    memUsed = if ($vram.Count) { [int64]$vram.Sum } else { $null }
+    memTotal = $null
+    temp = $null
+  }
+}
+$hostInfo = [ordered]@{
+  cpu = if ($cpu -ne $null) { [int][math]::Round($cpu) } else { $null }
+  ram = [ordered]@{ used = [int64](($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) * 1024); total = [int64]($os.TotalVisibleMemorySize * 1024) }
+  volumes = $volumes
+  gpu = $gpu
+}
+$hostOut = Join-Path $dir 'host.json'
+[IO.File]::WriteAllText("$hostOut.tmp", (ConvertTo-Json -InputObject $hostInfo -Depth 4), (New-Object Text.UTF8Encoding $false))
+Move-Item -Force "$hostOut.tmp" $hostOut
 
 # Errors are not shown (the task runs hidden): keep the last run's in drives.log
 $Error | Select-Object -First 20 | ForEach-Object { "$($_.ToString()) @ line $($_.InvocationInfo.ScriptLineNumber)" } |

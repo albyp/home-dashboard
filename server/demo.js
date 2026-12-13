@@ -168,7 +168,10 @@ export function admin() {
     sidebar: services.map(({ check, ...s }) => s),
     hosts: [
       { name: 'tiny', model: 'Lenovo M920q · i7-8700T', online: true, cpu: 12, ram: { used: 9.8 * GB, total: 16 * GB }, temp: 41, uptime: 9 * 86400, diskPercent: 55, cpuHistory, containers: { running: 24, total: 25 }, power: demoPower({ base: 14, busy: 9, week: [null, null, 0.34, 0.36, 0.33, 0.41, 0.35] }) },
-      { name: 'rocky', model: 'WSL2 on the desktop PC', sleeps: true, online: false, lastSeen: ago(9 * HOUR), cpu: null, ram: null, temp: null, uptime: null, diskPercent: null, cpuHistory: [], containers: null, power: demoPower({ base: 95, busy: 140, asleep: [[0, 7.5], [-9, 24]], week: [1.9, 2.4, 1.2, 2.8, 2.2, 3.1, 1.7] }) }
+      process.env.DEMO_ROCKY_AWAKE ? { name: 'rocky', model: 'WSL2 on the desktop PC', sleeps: true, online: true, cpu: 7, ram: { used: 21 * GB, total: 128 * GB }, temp: null, uptime: 6 * 86400, diskPercent: null, cpuHistory: cpuHistory.map(v => v / 2), containers: { running: 10, total: 10 },
+        gpu: { name: 'NVIDIA GeForce RTX 4090', util: 12, memUsed: 6 * GB, memTotal: 24 * GB, temp: 48, watts: 61 },
+        disks: [{ label: 'C:', used: 1.1e12, total: 2e12, percent: 55 }, { label: 'D: Games', used: 3.1e12, total: 4e12, percent: 78 }, { label: 'E:', used: 0.4e12, total: 4e12, percent: 10 }, { label: 'F: Media', used: 3.46e12, total: 4e12, percent: 87 }],
+        power: demoPower({ base: 95, busy: 140, asleep: [[0, 7.5]], week: [1.9, 2.4, 1.2, 2.8, 2.2, 3.1, 1.7] }) } : { name: 'rocky', model: 'WSL2 on the desktop PC', sleeps: true, online: false, lastSeen: ago(9 * HOUR), cpu: null, ram: null, temp: null, uptime: null, diskPercent: null, cpuHistory: [], containers: null, power: demoPower({ base: 95, busy: 140, asleep: [[0, 7.5], [-9, 24]], week: [1.9, 2.4, 1.2, 2.8, 2.2, 3.1, 1.7] }) }
     ],
     network: {
       internet: { up: true, latencyMs: 9 },

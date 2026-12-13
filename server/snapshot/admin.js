@@ -52,6 +52,9 @@ async function hostTile(config, host, ts) {
     temp: stats?.temp ?? null,
     uptime: stats?.uptime ?? null,
     diskPercent: rootDisk ? Math.round((rootDisk.used / rootDisk.total) * 100) : null,
+    // Every disk, for machines with several (on WSL hosts: the Windows drive letters)
+    disks: ok(agent) ? (agent.disks || []).map(dk => ({ label: dk.label || dk.mount, used: dk.used, total: dk.total, percent: Math.round((dk.used / dk.total) * 100) })) : [],
+    gpu: stats?.gpu || null,
     cpuHistory: ok(local) ? local.cpuHistory : agent?.stats?.cpuHistory || [],
     containers: ok(containers) ? { running: containers.filter(c => c.state === 'running').length, total: containers.length } : null,
     // Its smart plug in Home Assistant (hosts[].plug), or null without one

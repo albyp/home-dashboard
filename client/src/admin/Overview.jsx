@@ -106,16 +106,36 @@ function HostCard({ h }) {
   const gb = v => Math.round((v / 1024 ** 3) * 10) / 10;
   const level = p => (p >= 90 ? 'bad' : p >= 75 ? 'warn' : '');
   const ramPct = h.ram ? (h.ram.used / h.ram.total) * 100 : null;
+  const g = h.gpu;
+  const manyDisks = h.disks?.length > 1;
   return (
     <article className="card host">
       <div className="card-head"><Dot status="ok" /><h3>{h.name}</h3><span className="sub">{h.model}</span></div>
-      <div className="metrics">
+      <div className={`metrics${g && (h.temp != null || !manyDisks) ? ' four' : ''}`}>
         <div className="metric"><small>CPU</small><b>{h.cpu ?? '—'}<i>%</i></b>{h.cpu != null && <div className={`bar ${level(h.cpu)}`}><span style={{ width: `${Math.min(100, h.cpu)}%` }} /></div>}</div>
         <div className="metric"><small>RAM</small><b>{h.ram ? gb(h.ram.used) : '—'}<i>/{h.ram ? gb(h.ram.total) : '—'} GB</i></b>{ramPct != null && <div className={`bar ${level(ramPct)}`}><span style={{ width: `${Math.min(100, ramPct)}%` }} /></div>}</div>
+        {g && (
+          <div className="metric" title={[g.name, g.memUsed != null && `VRAM ${gb(g.memUsed)}${g.memTotal ? ` of ${gb(g.memTotal)}` : ''} GB`, g.temp != null && `${g.temp} °C`, g.watts != null && `${Math.round(g.watts)} W`].filter(Boolean).join(' · ')}>
+            <small>GPU</small><b>{g.util ?? '—'}<i>%</i></b>
+            {g.util != null && <div className={`bar ${level(g.util)}`}><span style={{ width: `${Math.min(100, g.util)}%` }} /></div>}
+            {g.memUsed != null && <small className="metric-sub">{gb(g.memUsed)}{g.memTotal ? `/${gb(g.memTotal)}` : ''} GB{g.temp != null ? ` · ${g.temp}°` : ''}</small>}
+          </div>
+        )}
         {h.temp != null
           ? <div className="metric"><small>Temp</small><b>{Math.round(h.temp)}<i>°C</i></b><div className={`bar ${h.temp >= 80 ? 'bad' : h.temp >= 70 ? 'warn' : ''}`}><span style={{ width: `${Math.min(100, h.temp)}%` }} /></div></div>
-          : <div className="metric"><small>Disk</small><b>{h.diskPercent ?? '—'}<i>%</i></b>{h.diskPercent != null && <div className={`bar ${level(h.diskPercent)}`}><span style={{ width: `${Math.min(100, h.diskPercent)}%` }} /></div>}</div>}
+          : !manyDisks && <div className="metric"><small>Disk</small><b>{h.diskPercent ?? '—'}<i>%</i></b>{h.diskPercent != null && <div className={`bar ${level(h.diskPercent)}`}><span style={{ width: `${Math.min(100, h.diskPercent)}%` }} /></div>}</div>}
       </div>
+      {manyDisks && (
+        <div className="host-disks">
+          {h.disks.map(dk => (
+            <div className="host-disk" key={dk.label}>
+              <span className="hd-label">{dk.label}</span>
+              <div className={`bar ${level(dk.percent)}`}><span style={{ width: `${Math.min(100, dk.percent)}%` }} /></div>
+              <span className="hd-val">{usedOf(dk.used, dk.total)}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <Spark values={h.cpuHistory} label={`${h.name} CPU over the last 6 hours`} />
       <Power p={h.power} name={h.name} />
       <div className="hostfoot">

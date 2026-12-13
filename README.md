@@ -62,7 +62,7 @@ Old `http://<host>:3001/...` links: `sudo tailscale serve --bg --http=3001 http:
 - **WSL hosts** (rocky): WSL only sees virtual disks and the dashboard has no Docker access there, so the agent does both:
   1. Windows, in an elevated PowerShell (optional first: `winget install --id smartmontools.smartmontools -e` for full SMART data including data written):
      `powershell -ExecutionPolicy Bypass -File host-agent\windows\install.ps1`. A SYSTEM task writes `C:\ProgramData\home-dashboard\drives.json` every 5 minutes.
-  2. Inside WSL (systemd on): `sudo ./host-agent/install.sh --serve`. The agent merges the Windows drives and adds CPU and memory per container (`docker stats`).
+  2. Inside WSL (systemd on): `sudo ./host-agent/install.sh --serve`. The agent merges the Windows drives, reports the PC's own CPU and RAM and its drive letters (WSL gets only part of the RAM), the GPU (`nvidia-smi`, else Windows' GPU counters), and CPU and memory per container (`docker stats`).
 - **Docker on another host:** don't expose a socket proxy on the tailnet. It would also serve `docker inspect`, which shows every container's environment, secrets included. Use the host agent's container list instead (on by default in WSL; `CONTAINERS=1` elsewhere).
 - **Machines that are often off** (rocky): set `sleeps: true`. While it is offline, its tile says so, its services show as off (grey), and Syncthing folders shared with it read "up to date · rocky asleep". None of it is raised as a problem.
 

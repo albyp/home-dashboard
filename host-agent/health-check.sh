@@ -12,7 +12,9 @@
 #                                             has no Docker access of its own)
 #   WINDOWS_DRIVES=/mnt/c/ProgramData/home-dashboard/drives.json
 #                                             WSL only: drive health written on the Windows
-#                                             side by host-agent/windows/drives.ps1
+#                                             side by host-agent/windows/drives.ps1, which also
+#                                             writes host.json next to it: the PC's own CPU and
+#                                             RAM, drive letters and GPU, used in place of WSL's
 #
 # Needs: bash, coreutils, jq, smartmontools (smartctl; not used in WSL).
 set -uo pipefail
@@ -48,6 +50,37 @@ if [ -r /sys/class/thermal/thermal_zone0/temp ]; then
   temp=$(awk '{printf "%.1f", $1/1000}' /sys/class/thermal/thermal_zone0/temp)
 fi
 
+# WSL: report the PC, not the WSL VM (WSL gets only part of the RAM, and its CPU figure
+# misses Windows' own load). host.json is written by host-agent/windows/drives.ps1.
+win_host=""
+if [ "$IS_WSL" = 1 ]; then
+  WIN_HOST="$(dirname "${WINDOWS_DRIVES:-/mnt/c/ProgramData/home-dashboard/drives.json}")/host.json"
+  if [ -r "$WIN_HOST" ] && [ $(( $(date +%s) - $(stat -c %Y "$WIN_HOST") )) -le 1800 ]; then
+    win_host=$(tr -d '\r' < "$WIN_HOST" | sed '1s/^\xEF\xBB\xBF//' | jq -c . 2>/dev/null) || win_host=""
+  fi
+fi
+if [ -n "$win_host" ]; then
+  wcpu=$(jq -r '.cpu // empty' <<<"$win_host"); [ -n "$wcpu" ] && cpu=$wcpu
+  wtotal=$(jq -r '.ram.total // empty' <<<"$win_host")
+  if [ -n "$wtotal" ]; then
+    mem_avail=$(( wtotal - $(jq -r '.ram.used' <<<"$win_host") )); mem_total=$wtotal
+  fi
+fi
+
+# GPU: nvidia-smi (also works inside WSL), else the Windows counters from host.json
+gpu=null
+NVSMI=$(command -v nvidia-smi || ls /usr/lib/wsl/lib/nvidia-smi 2>/dev/null || true)
+if [ -n "$NVSMI" ]; then
+  gpu=$("$NVSMI" --query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw --format=csv,noheader,nounits 2>/dev/null \
+    | jq -Rsc 'split("\n") | map(select(length > 0) | split(", ") | map(gsub("^\\s+|\\s+$"; "")))
+        | map({name: .[0], util: (.[1] | tonumber? // null), memUsed: ((.[2] | tonumber? // null) | if . then . * 1048576 else . end),
+               memTotal: ((.[3] | tonumber? // null) | if . then . * 1048576 else . end), temp: (.[4] | tonumber? // null),
+               watts: (.[5] | tonumber? // null)})
+        | if length == 0 then null else .[0] end') || gpu=null
+  [ -z "$gpu" ] && gpu=null
+fi
+if [ "$gpu" = null ] && [ -n "$win_host" ]; then gpu=$(jq -c '.gpu // null' <<<"$win_host"); fi
+
 # CPU history: keep the last 72 samples (6 hours at 5 minutes) next to the output
 HIST="${OUT%.json}.cpu"
 echo "$cpu" >> "$HIST"
@@ -62,6 +95,11 @@ disks=$(df -B1 --output=source,fstype,size,used,target \
       | map({device: .[0], fs: .[1], total: (.[2] | tonumber), used: (.[3] | tonumber), mount: (.[4:] | join(" "))})
       | map(select(.total > 0 and (.mount | test("^/(snap|usr/lib/wsl|usr/src|boot/efi|init)") | not)))
       | map(. + {label: (if .mount == "/" then "root" else .mount end)})')
+# WSL: its own disk is a virtual file on a Windows drive; list the Windows drive letters instead
+if [ -n "$win_host" ] && [ "$(jq '.volumes | length' <<<"$win_host")" -gt 0 ]; then
+  disks=$(jq -c '[.volumes[] | {device: .letter, fs: "ntfs", total, used, mount: .letter,
+                   label: (.letter + (if (.name // "") != "" then " " + .name else "" end))}]' <<<"$win_host")
+fi
 
 # ---- SMART (needs root) -------------------------------------------------------
 if [ "$IS_WSL" = 0 ] && command -v smartctl >/dev/null; then
@@ -203,10 +241,10 @@ fi
 # ---- Write -------------------------------------------------------------------
 jq -n --arg host "$(hostname)" --arg at "$NOW" \
   --argjson cpu "$cpu" --argjson memUsed "$((mem_total - mem_avail))" --argjson memTotal "$mem_total" \
-  --argjson temp "$temp" --argjson uptime "$uptime_s" --argjson hist "$cpu_history" \
+  --argjson temp "$temp" --argjson gpu "$gpu" --argjson uptime "$uptime_s" --argjson hist "$cpu_history" \
   --argjson disks "$disks" --argjson drives "$drives" --argjson containers "$containers" --argjson checks "$checks" \
   '{host:$host, generatedAt:$at,
-    stats:{cpu:$cpu, ram:{used:$memUsed,total:$memTotal}, temp:$temp, uptime:$uptime, cpuHistory:$hist},
+    stats:{cpu:$cpu, ram:{used:$memUsed,total:$memTotal}, temp:$temp, gpu:$gpu, uptime:$uptime, cpuHistory:$hist},
     disks:$disks, drives:$drives, containers:$containers, checks:$checks}' > "$TMP"
 chmod 644 "$TMP"
 mv "$TMP" "$OUT"
