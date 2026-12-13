@@ -31,7 +31,8 @@ function Get-Level($passed, $realloc, $wear, $mediaErrors) {
 }
 
 $physical = @(Get-PhysicalDisk)
-$smartctl = @("$env:ProgramFiles\smartmontools\bin\smartctl.exe", (Get-Command smartctl.exe -ErrorAction Ignore).Source) |
+# smartctl: the installer's folder, or anywhere on PATH (searched by hand: Get-Command logs an error when it isn't found)
+$smartctl = @("$env:ProgramFiles\smartmontools\bin\smartctl.exe") + @($env:Path -split ';' | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'smartctl.exe' }) |
   Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 $drives = @()
 
