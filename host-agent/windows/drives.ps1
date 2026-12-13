@@ -129,8 +129,8 @@ $hostOut = Join-Path $dir 'host.json'
 Move-Item -Force "$hostOut.tmp" $hostOut
 
 # Errors are not shown (the task runs hidden): keep the last run's in drives.log
-$Error | Select-Object -First 20 | ForEach-Object { "$($_.ToString()) @ line $($_.InvocationInfo.ScriptLineNumber)" } |
-  Set-Content -Path (Join-Path $dir 'drives.log') -Encoding UTF8
+$errLines = @($Error | Select-Object -First 20 | ForEach-Object { "$($_.ToString()) @ line $($_.InvocationInfo.ScriptLineNumber)" })
+Set-Content -Path (Join-Path $dir 'drives.log') -Value $errLines -Encoding UTF8   # empty after a clean run
 
 # Write atomically, UTF-8 without a BOM
 $json = ConvertTo-Json -InputObject @($drives) -Depth 4
